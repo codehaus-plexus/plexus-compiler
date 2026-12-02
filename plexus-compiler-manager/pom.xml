@@ -25,6 +25,8 @@
       <groupId>org.slf4j</groupId>
       <artifactId>slf4j-api</artifactId>
     </dependency>
+    <!-- Not referenced by this module. Sisu Plexus reads the XML classes at runtime,
+         and plexus-utils 4.x no longer contains them. -->
     <dependency>
       <groupId>org.codehaus.plexus</groupId>
       <artifactId>plexus-xml</artifactId>
