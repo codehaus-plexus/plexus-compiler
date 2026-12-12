@@ -30,6 +30,7 @@ import java.security.CodeSource;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -193,7 +194,7 @@ public abstract class AbstractCompilerTest {
         String sourceDir = "src/test-input/src/main";
 
         List<String> filenames = FileUtils.getFileNames(new File(sourceDir), "**/*.java", null, false, true);
-        Collections.sort(filenames);
+        filenames.sort(Comparator.naturalOrder());
 
         List<CompilerConfiguration> compilerConfigurations = new ArrayList<>();
 
