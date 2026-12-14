@@ -48,6 +48,26 @@ See the [Error Prone installation guide](https://errorprone.info/docs/installati
 [integration test](plexus-compiler-its/src/main/it/error-prone-compiler/pom.xml) in this repository for a
 working example.
 
+### Groovy-Eclipse
+
+The Groovy-Eclipse compiler (`<compilerId>groovy-eclipse-compiler</compilerId>`) is maintained by the
+[Groovy-Eclipse project](https://github.com/groovy/groovy-eclipse), not here. With plexus-compiler 2.19.0 or
+later it needs `groovy-eclipse-compiler` 3.9.2 or later; older versions fail with a `NoSuchMethodError` on
+`getLogger()`. Releases after 3.7.0 are published only to the Groovy Artifactory, not to Maven Central, so add
+it as a plugin repository:
+
+```xml
+<pluginRepositories>
+  <pluginRepository>
+    <id>groovy-plugins-release</id>
+    <url>https://groovy.jfrog.io/artifactory/plugins-release-local</url>
+  </pluginRepository>
+</pluginRepositories>
+```
+
+A build that resolves only from Maven Central can keep `groovy-eclipse-compiler` 3.7.0 by adding
+`plexus-compiler-api` 2.18.1 to the `maven-compiler-plugin` dependencies.
+
 ## Requirements
 
 Java 8 or later for the API, manager, javac and C# compilers. The Eclipse and AspectJ compilers require
