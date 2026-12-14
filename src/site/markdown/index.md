@@ -40,3 +40,9 @@ It is composed by:
   - [`plexus-compiler-javac-errorprone`](./plexus-compilers/plexus-compiler-javac-errorprone/): javac compiler with [error-prone](https://errorprone.info) static analysis checks enabled, **requires** `JDK 21+`
 - [`plexus-compiler-test`](./plexus-compiler-test/): a test harness.
 
+## Compilers maintained elsewhere
+
+The Groovy-Eclipse compiler (`groovy-eclipse-compiler`) needs version 3.9.2 or later with plexus-compiler 2.19.0
+or later. Those versions are published to the Groovy Artifactory
+(`https://groovy.jfrog.io/artifactory/plugins-release-local`), not to Maven Central; see the
+[README](https://github.com/codehaus-plexus/plexus-compiler#groovy-eclipse) for the plugin repository to add.
