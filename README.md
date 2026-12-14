@@ -65,6 +65,13 @@ it as a plugin repository:
 </pluginRepositories>
 ```
 
+That repository publishes only SHA-256 checksums, which Maven 4 does not check by default. With Maven 4, add
+this line to `.mvn/maven.config`; it applies to that repository only:
+
+```
+-Daether.checksums.algorithms.groovy-plugins-release=SHA-256
+```
+
 A build that resolves only from Maven Central can keep `groovy-eclipse-compiler` 3.7.0 by adding
 `plexus-compiler-api` 2.18.1 to the `maven-compiler-plugin` dependencies.
 
