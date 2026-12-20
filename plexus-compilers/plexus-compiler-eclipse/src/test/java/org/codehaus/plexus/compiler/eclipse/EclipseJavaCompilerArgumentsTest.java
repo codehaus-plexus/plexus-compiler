@@ -2,6 +2,8 @@ package org.codehaus.plexus.compiler.eclipse;
 
 import javax.tools.Diagnostic;
 
+import java.io.File;
+import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -9,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import org.codehaus.plexus.compiler.CompilerConfiguration;
@@ -19,14 +22,22 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.slf4j.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 class EclipseJavaCompilerArgumentsTest {
+    private static final String PROC = "proc.jar";
+    private static final String MODS = "mods";
+    // the path string ends with a separator
+    private static final String SEP = File.pathSeparator;
+
     @TempDir
     Path tempDir;
 
@@ -108,6 +119,157 @@ class EclipseJavaCompilerArgumentsTest {
                 assertThrows(EcjFailureException.class, () -> new EclipseJavaCompiler().performCompile(config));
 
         assertTrue(e.getMessage().contains("no such charset!"), e.getMessage());
+    }
+
+    @Test
+    void processorPathEmitsProcessorpath() throws Exception {
+        CompilerConfiguration config = processorConfiguration();
+        config.setProcessorPathEntries(List.of(PROC));
+
+        List<String> args = compileAndCaptureArguments(config);
+
+        assertEquals(PROC + SEP, valueFollowing(args, "-processorpath"));
+        assertFalse(args.contains("--processor-module-path"), args.toString());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(
+            strings = {"replaceProcessorPathWithProcessorModulePath", "-replaceProcessorPathWithProcessorModulePath"})
+    void replaceOptionTurnsProcessorPathIntoProcessorModulePath(String option) throws Exception {
+        CompilerConfiguration config = processorConfiguration();
+        config.setProcessorPathEntries(List.of(PROC));
+        config.addCompilerCustomArgument(option, null);
+
+        List<String> args = compileAndCaptureArguments(config);
+
+        assertEquals(PROC + SEP, valueFollowing(args, "--processor-module-path"));
+        assertFalse(args.contains("-processorpath"), args.toString());
+    }
+
+    @Test
+    void processorModulePathEmitsProcessorModulePath() throws Exception {
+        CompilerConfiguration config = processorConfiguration();
+        config.setProcessorModulePathEntries(List.of(MODS));
+
+        List<String> args = compileAndCaptureArguments(config);
+
+        assertEquals(MODS + SEP, valueFollowing(args, "--processor-module-path"));
+        assertFalse(args.contains("-processorpath"), args.toString());
+    }
+
+    @Test
+    void processorPathAndProcessorModulePathAreBothEmitted() throws Exception {
+        CompilerConfiguration config = processorConfiguration();
+        config.setProcessorPathEntries(List.of(PROC));
+        config.setProcessorModulePathEntries(List.of(MODS));
+
+        List<String> args = compileAndCaptureArguments(config);
+
+        assertEquals(PROC + SEP, valueFollowing(args, "-processorpath"));
+        assertEquals(MODS + SEP, valueFollowing(args, "--processor-module-path"));
+    }
+
+    @Test
+    void processorPathReplacedAndProcessorModulePathAreBothEmitted() throws Exception {
+        CompilerConfiguration config = processorConfiguration();
+        config.setProcessorPathEntries(List.of(PROC));
+        config.setProcessorModulePathEntries(List.of(MODS));
+        config.addCompilerCustomArgument("replaceProcessorPathWithProcessorModulePath", null);
+
+        List<String> args = compileAndCaptureArguments(config);
+
+        assertFalse(args.contains("-processorpath"), args.toString());
+        assertEquals(
+                List.of(PROC + SEP, MODS + SEP),
+                IntStream.range(0, args.size())
+                        .filter(i -> args.get(i).equals("--processor-module-path"))
+                        .mapToObj(i -> args.get(i + 1))
+                        .collect(Collectors.toList()));
+    }
+
+    @Test
+    void emptyAndNullProcessorPathsEmitNothing() throws Exception {
+        CompilerConfiguration config = processorConfiguration();
+        config.setProcessorPathEntries(new ArrayList<>());
+        config.setProcessorModulePathEntries(new ArrayList<>());
+        config.addCompilerCustomArgument("replaceProcessorPathWithProcessorModulePath", null);
+
+        List<String> emptyArgs = compileAndCaptureArguments(config);
+
+        config.setProcessorPathEntries(null);
+        config.setProcessorModulePathEntries(null);
+        List<String> nullArgs = compileAndCaptureArguments(config);
+
+        for (List<String> args : List.of(emptyArgs, nullArgs)) {
+            assertFalse(args.contains("-processorpath"), args.toString());
+            assertFalse(args.contains("--processor-module-path"), args.toString());
+        }
+    }
+
+    @Test
+    void processorsAreEmittedAsProcessorArgument() throws Exception {
+        CompilerConfiguration config = processorConfiguration();
+        config.setAnnotationProcessors(new String[] {"a.First", "b.Second"});
+
+        List<String> args = compileAndCaptureArguments(config);
+
+        assertEquals("a.First,b.Second", valueFollowing(args, "-processor"));
+    }
+
+    private CompilerConfiguration processorConfiguration() throws Exception {
+        Path source = tempDir.resolve("src/demo/Plain.java");
+        Files.createDirectories(source.getParent());
+        Files.write(source, "package demo;\n\npublic class Plain {}\n".getBytes(StandardCharsets.US_ASCII));
+        Path output = tempDir.resolve("classes");
+        Files.createDirectories(output);
+        CompilerConfiguration config = new CompilerConfiguration();
+        config.setSourceVersion("17");
+        config.addSourceLocation(tempDir.resolve("src").toString());
+        config.setOutputLocation(output.toString());
+        return config;
+    }
+
+    /**
+     * Compiles with a debug-enabled logger and returns the arguments passed to ECJ, which performCompile logs as
+     * "ecj command line: [...]". The compile outcome is irrelevant here: the processor paths need not exist.
+     */
+    private static List<String> compileAndCaptureArguments(CompilerConfiguration config) throws Exception {
+        List<String> messages = new ArrayList<>();
+        Logger log = (Logger) Proxy.newProxyInstance(
+                EclipseJavaCompilerArgumentsTest.class.getClassLoader(), new Class<?>[] {Logger.class}, (p, m, a) -> {
+                    if (m.getName().equals("isDebugEnabled")) {
+                        return true;
+                    }
+                    if (m.getName().equals("debug") && a != null && a[0] instanceof String) {
+                        messages.add((String) a[0]);
+                    }
+                    return m.getReturnType() == boolean.class ? Boolean.FALSE : null;
+                });
+        EclipseJavaCompiler compiler = new EclipseJavaCompiler() {
+            @Override
+            protected Logger getLog() {
+                return log;
+            }
+        };
+
+        try {
+            compiler.performCompile(config);
+        } catch (RuntimeException e) {
+            // The arguments were logged before ECJ was invoked.
+        }
+
+        String prefix = "ecj command line: [";
+        String line = messages.stream()
+                .filter(m -> m.startsWith(prefix))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("no command line logged in " + messages));
+        return List.of(line.substring(prefix.length(), line.length() - 1).split(", "));
+    }
+
+    private static String valueFollowing(List<String> args, String option) {
+        int index = args.indexOf(option);
+        assertTrue(index >= 0 && index + 1 < args.size(), option + " missing in " + args);
+        return args.get(index + 1);
     }
 
     @ParameterizedTest(name = "{0}")
