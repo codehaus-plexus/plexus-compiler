@@ -26,6 +26,10 @@ package org.codehaus.plexus.compiler.javac;
 import java.net.URL;
 import java.net.URLClassLoader;
 
+/**
+ * @deprecated Since 2.20.0, unused by plexus-compiler; it will be removed in the next major version.
+ */
+@Deprecated
 public class IsolatedClassLoader extends URLClassLoader {
     private ClassLoader parentClassLoader = ClassLoader.getSystemClassLoader();
 
