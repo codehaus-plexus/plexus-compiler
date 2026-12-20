@@ -296,11 +296,22 @@ public class JavacCompiler extends AbstractCompiler {
             if (version.startsWith("javac ")) {
                 Matcher matcher = JAVA_MAJOR_AND_MINOR_VERSION_PATTERN.matcher(version.substring("javac ".length()));
                 if (matcher.lookingAt() && !matcher.group().equals("1")) {
-                    return matcher.group();
+                    return toLegacyVersion(matcher.group());
                 }
             }
         }
         return null;
+    }
+
+    /**
+     * Returns the {@code 1.x} form of a Java 2 to 8 version given by its major number alone, the only form
+     * {@link JavaVersion} recognizes for those releases; any other version is returned as it is.
+     */
+    private static String toLegacyVersion(String version) {
+        int dot = version.indexOf('.');
+        String major = dot < 0 ? version : version.substring(0, dot);
+        boolean beforeJava9 = major.length() == 1 && major.charAt(0) >= '2' && major.charAt(0) <= '8';
+        return beforeJava9 ? "1." + major : version;
     }
 
     @Override
