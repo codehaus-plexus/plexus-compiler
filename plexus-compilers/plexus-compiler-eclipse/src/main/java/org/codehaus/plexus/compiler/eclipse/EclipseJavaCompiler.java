@@ -39,10 +39,11 @@ import java.nio.charset.IllegalCharsetNameException;
 import java.nio.charset.UnsupportedCharsetException;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Iterator;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map.Entry;
+import java.util.stream.Collectors;
 
 import org.codehaus.plexus.compiler.AbstractCompiler;
 import org.codehaus.plexus.compiler.CompilerConfiguration;
@@ -159,27 +160,19 @@ public class EclipseJavaCompiler extends AbstractCompiler {
         List<String> processorPathEntries = config.getProcessorPathEntries();
         List<String> processorModulePathEntries = config.getProcessorModulePathEntries();
 
-        if (!annotationProcessors.isEmpty()
-                || (processorPathEntries != null && !processorPathEntries.isEmpty())
-                || (processorModulePathEntries != null && !processorModulePathEntries.isEmpty())) {
-            if (!annotationProcessors.isEmpty()) {
-                args.add("-processor");
-                args.add(annotationProcessors);
-            }
+        if (!annotationProcessors.isEmpty()) {
+            args.add("-processor");
+            args.add(annotationProcessors);
+        }
 
-            if (processorPathEntries != null && !processorPathEntries.isEmpty()) {
-                if (isReplaceProcessorPath(config)) {
-                    args.add("--processor-module-path");
-                } else {
-                    args.add("-processorpath");
-                }
-                args.add(getPathString(processorPathEntries));
-            }
+        if (processorPathEntries != null && !processorPathEntries.isEmpty()) {
+            args.add(isReplaceProcessorPath(config) ? "--processor-module-path" : "-processorpath");
+            args.add(getPathString(processorPathEntries));
+        }
 
-            if (processorModulePathEntries != null && !processorModulePathEntries.isEmpty()) {
-                args.add("--processor-module-path");
-                args.add(getPathString(processorModulePathEntries));
-            }
+        if (processorModulePathEntries != null && !processorModulePathEntries.isEmpty()) {
+            args.add("--processor-module-path");
+            args.add(getPathString(processorModulePathEntries));
         }
 
         if (config.getProc() != null) {
@@ -215,42 +208,31 @@ public class EclipseJavaCompiler extends AbstractCompiler {
             // Also check for the encoding. Could have been set via the CompilerConfig
             // above, or also via the arguments explicitly. We need the charset for the
             // StandardJavaFileManager below.
-            String encoding = null;
-            Iterator<String> allArgs = args.iterator();
-            while (encoding == null && allArgs.hasNext()) {
-                String option = allArgs.next();
-                if ("-encoding".equals(option) && allArgs.hasNext()) {
-                    encoding = allArgs.next();
-                }
-            }
+            String encoding = valueFollowing(args, "-encoding");
             final Locale defaultLocale = Locale.getDefault();
-            DiagnosticListener<? super JavaFileObject> messageCollector = new DiagnosticListener<JavaFileObject>() {
-
-                @Override
-                public void report(Diagnostic<? extends JavaFileObject> diagnostic) {
-                    // Convert to Plexus' CompilerMessage and append to messageList
-                    String fileName = "Unknown source";
-                    try {
-                        JavaFileObject file = diagnostic.getSource();
-                        if (file != null) {
-                            fileName = file.getName();
-                        }
-                    } catch (NullPointerException e) {
-                        // ECJ bug: diagnostic.getSource() may throw an NPE if there is no source
+            DiagnosticListener<? super JavaFileObject> messageCollector = diagnostic -> {
+                // Convert to Plexus' CompilerMessage and append to messageList
+                String fileName = "Unknown source";
+                try {
+                    JavaFileObject file = diagnostic.getSource();
+                    if (file != null) {
+                        fileName = file.getName();
                     }
-                    long startColumn = diagnostic.getColumnNumber();
-                    // endColumn may be wrong if the endPosition is not on the same line.
-                    long endColumn = startColumn + (diagnostic.getEndPosition() - diagnostic.getStartPosition());
-                    CompilerMessage message = new CompilerMessage(
-                            fileName,
-                            convert(diagnostic.getKind(), errorsAsWarnings),
-                            (int) diagnostic.getLineNumber(),
-                            (int) startColumn,
-                            (int) diagnostic.getLineNumber(),
-                            (int) endColumn,
-                            diagnostic.getMessage(defaultLocale));
-                    messageList.add(message);
+                } catch (NullPointerException e) {
+                    // ECJ bug: diagnostic.getSource() may throw an NPE if there is no source
                 }
+                long startColumn = diagnostic.getColumnNumber();
+                // endColumn may be wrong if the endPosition is not on the same line.
+                long endColumn = startColumn + (diagnostic.getEndPosition() - diagnostic.getStartPosition());
+                CompilerMessage message = new CompilerMessage(
+                        fileName,
+                        convert(diagnostic.getKind(), errorsAsWarnings),
+                        (int) diagnostic.getLineNumber(),
+                        (int) startColumn,
+                        (int) diagnostic.getLineNumber(),
+                        (int) endColumn,
+                        diagnostic.getMessage(defaultLocale));
+                messageList.add(message);
             };
             Charset charset = null;
             if (encoding != null) {
@@ -280,13 +262,7 @@ public class EclipseJavaCompiler extends AbstractCompiler {
                 throw new EcjFailureException(e.getLocalizedMessage());
             }
             getLog().debug(sw.toString());
-            boolean hasError = false;
-            for (CompilerMessage compilerMessage : messageList) {
-                if (compilerMessage.isError()) {
-                    hasError = true;
-                    break;
-                }
-            }
+            boolean hasError = messageList.stream().anyMatch(CompilerMessage::isError);
             if (!hasError && !success && !errorsAsWarnings) {
                 // -- Compiler reported failure but we do not seem to have one -> probable
                 // exception
@@ -330,19 +306,15 @@ public class EclipseJavaCompiler extends AbstractCompiler {
         if (!config.isShowWarnings()) {
             args.add("-warn:none");
         } else {
+            List<String> warns = new ArrayList<>();
             String warnings = config.getWarnings();
-            StringBuilder warns = warnings == null || warnings.isEmpty()
-                    ? new StringBuilder()
-                    : new StringBuilder(warnings).append(',');
-
-            if (config.isShowDeprecation()) {
-                append(warns, "+deprecation");
-            } else {
-                append(warns, "-deprecation");
+            if (warnings != null && !warnings.isEmpty()) {
+                warns.add(warnings);
             }
+            warns.add(config.isShowDeprecation() ? "+deprecation" : "-deprecation");
 
             // -- Make room for more warnings to be enabled/disabled
-            args.add("-warn:" + warns);
+            args.add("-warn:" + String.join(",", warns));
         }
     }
 
@@ -357,20 +329,9 @@ public class EclipseJavaCompiler extends AbstractCompiler {
     }
 
     static List<String> resortSourcesToPutModuleInfoFirst(List<String> allSources) {
-        List<String> resorted = new ArrayList<>(allSources.size());
-
-        for (String mi : allSources) {
-            if (mi.endsWith("module-info.java")) {
-                resorted.add(mi);
-            }
-        }
-
-        for (String nmi : allSources) {
-            if (!nmi.endsWith("module-info.java")) {
-                resorted.add(nmi);
-            }
-        }
-
+        // List.sort is stable: the order within each group is kept
+        List<String> resorted = new ArrayList<>(allSources);
+        resorted.sort(Comparator.comparing(source -> !source.endsWith("module-info.java")));
         return resorted;
     }
 
@@ -390,7 +351,7 @@ public class EclipseJavaCompiler extends AbstractCompiler {
             if ("-properties".equals(opt)) {
                 if (null != optionValue) {
                     File propFile = new File(optionValue);
-                    if (!propFile.exists() || !propFile.isFile()) {
+                    if (!propFile.isFile()) {
                         throw new IllegalArgumentException(
                                 "Properties file specified by -properties " + propFile + " does not exist");
                     }
@@ -449,14 +410,21 @@ public class EclipseJavaCompiler extends AbstractCompiler {
     }
 
     private static boolean haveSourceOrReleaseArgument(List<String> args) {
-        Iterator<String> allArgs = args.iterator();
-        while (allArgs.hasNext()) {
-            String option = allArgs.next();
-            if (("-source".equals(option) || "--release".equals(option)) && allArgs.hasNext()) {
-                return true;
+        return valueFollowing(args, "-source", "--release") != null;
+    }
+
+    /**
+     * Returns the element after the first of the given options that has a following element, or
+     * {@code null} if there is none.
+     */
+    private static String valueFollowing(List<String> args, String... options) {
+        List<String> optionList = Arrays.asList(options);
+        for (int i = 0; i < args.size() - 1; i++) {
+            if (optionList.contains(args.get(i))) {
+                return args.get(i + 1);
             }
         }
-        return false;
+        return null;
     }
 
     private static JavaCompiler getEcj() {
@@ -490,39 +458,12 @@ public class EclipseJavaCompiler extends AbstractCompiler {
     }
 
     static String getLastLines(String text, int lines) {
-        List<String> lineList = new ArrayList<>();
-        text = text.replace("\r\n", "\n");
-        text = text.replace("\r", "\n"); // make sure eoln is \n
-
-        int index = text.length();
-        while (index > 0) {
-            int before = text.lastIndexOf('\n', index - 1);
-
-            if (before + 1 < index) { // Non empty line?
-                lineList.add(text.substring(before + 1, index));
-                lines--;
-                if (lines <= 0) {
-                    break;
-                }
-            }
-
-            index = before;
-        }
-
-        StringBuilder sb = new StringBuilder();
-        for (int i = lineList.size() - 1; i >= 0; i--) {
-            String s = lineList.get(i);
-            sb.append(s);
-            sb.append(System.lineSeparator()); // 8-/
-        }
-        return sb.toString();
-    }
-
-    private static void append(StringBuilder warns, String s) {
-        if (warns.length() > 0) {
-            warns.append(',');
-        }
-        warns.append(s);
+        List<String> nonEmpty = Arrays.stream(text.split("\\r\\n|\\r|\\n"))
+                .filter(line -> !line.isEmpty())
+                .collect(Collectors.toList());
+        return nonEmpty.subList(Math.max(0, nonEmpty.size() - lines), nonEmpty.size()).stream()
+                .map(line -> line + System.lineSeparator())
+                .collect(Collectors.joining());
     }
 
     @Override

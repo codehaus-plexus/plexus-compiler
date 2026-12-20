@@ -36,8 +36,8 @@ class EclipseJavaCompilerArgumentsTest {
                 "NIL, true, -warn:+deprecation",
                 "NIL, false, -warn:-deprecation",
                 "'', true, -warn:+deprecation",
-                "unused, true, '-warn:unused,,+deprecation'",
-                "unused, false, '-warn:unused,,-deprecation'"
+                "unused, true, '-warn:unused,+deprecation'",
+                "unused, false, '-warn:unused,-deprecation'"
             },
             nullValues = "NIL")
     void warnArgumentCombinesWarningsAndDeprecation(String warnings, boolean deprecation, String expected) {
