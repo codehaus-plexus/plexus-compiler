@@ -354,7 +354,7 @@ public class JavacCompilerTest extends AbstractJavacCompilerTest {
                 Arrays.asList(
                         "#!/bin/sh",
                         "if [ \"$1\" = \"-version\" ]; then echo \"" + versionOutput + "\"" + redirect + "; exit 0; fi",
-                        "echo \"$@\" > \"" + dir + "/args.txt\"",
+                        "printf '%s\\n' \"$@\" > \"" + dir + "/args.txt\"",
                         "pwd -P > \"" + dir + "/cwd.txt\"",
                         "for a in \"$@\"; do case \"$a\" in @*) cat \"${a#@}\" > \"" + dir
                                 + "/argfile.txt\";; esac; done",
@@ -493,6 +493,7 @@ public class JavacCompilerTest extends AbstractJavacCompilerTest {
 
     @ParameterizedTest(name = "banner \"{0}\" on stderr={1}")
     @CsvSource({
+        "javac 8, true",
         "javac 9, true",
         "javac 17.0.1, true",
         "javac 17.0.1, false",
@@ -507,7 +508,7 @@ public class JavacCompilerTest extends AbstractJavacCompilerTest {
 
         List<String> args = Arrays.asList(getCompiler().createCommandLine(configuration));
 
-        if (banner.contains("1.8")) {
+        if (banner.contains("1.8") || banner.equals("javac 8")) {
             assertFalse(args.contains("--release"), args.toString());
             assertTrue(args.contains("-source"), args.toString());
         } else {
@@ -529,13 +530,9 @@ public class JavacCompilerTest extends AbstractJavacCompilerTest {
         CompilerResult result = getCompiler().performCompile(configuration);
 
         assertTrue(result.isSuccess(), result.getCompilerMessages().toString());
-        String[] launched = new String(Files.readAllBytes(tempDirectory.resolve("args.txt")), StandardCharsets.UTF_8)
-                .trim()
-                .split(" ");
-        assertTrue(launched[0].startsWith("@"), Arrays.toString(launched));
-        assertEquals(
-                Arrays.asList("-J-Xmx64m", "-J-Xms16m", "-J-Dfoo=bar"),
-                Arrays.asList(launched).subList(1, launched.length));
+        List<String> launched = Files.readAllLines(tempDirectory.resolve("args.txt"), StandardCharsets.UTF_8);
+        assertTrue(launched.get(0).startsWith("@"), launched.toString());
+        assertEquals(Arrays.asList("-J-Xmx64m", "-J-Xms16m", "-J-Dfoo=bar"), launched.subList(1, launched.size()));
         String argFile = new String(Files.readAllBytes(tempDirectory.resolve("argfile.txt")), StandardCharsets.UTF_8);
         assertTrue(argFile.contains("\"-Xlint:none\""), argFile);
         assertFalse(argFile.contains("-Xmx"), argFile);
@@ -550,10 +547,9 @@ public class JavacCompilerTest extends AbstractJavacCompilerTest {
 
         getCompiler().performCompile(configuration);
 
-        String[] launched = new String(Files.readAllBytes(tempDirectory.resolve("args.txt")), StandardCharsets.UTF_8)
-                .trim()
-                .split(" ");
-        assertEquals(1, launched.length, Arrays.toString(launched));
+        List<String> launched = Files.readAllLines(tempDirectory.resolve("args.txt"), StandardCharsets.UTF_8);
+        assertEquals(1, launched.size(), launched.toString());
+        assertTrue(launched.get(0).startsWith("@"), launched.toString());
     }
 
     @Test
