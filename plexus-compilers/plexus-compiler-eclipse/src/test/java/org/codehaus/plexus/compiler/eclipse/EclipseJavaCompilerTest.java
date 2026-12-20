@@ -18,6 +18,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static java.util.Arrays.asList;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -151,6 +153,25 @@ class EclipseJavaCompilerTest {
         assertTrue(result.isSuccess(), () -> "Compilation failed: " + result.getCompilerMessages());
         assertEquals(generates, Files.exists(generatedSources.resolve("demo/Generated.java")), "generated source");
         assertEquals(generates, Files.exists(outputDirectory().resolve("demo/Generated.class")), "generated class");
+    }
+
+    @ParameterizedTest(name = "release: {0}")
+    @NullSource
+    @ValueSource(strings = "17")
+    void processorRunsWithoutSourceVersion(String release) throws Exception {
+        Path processorPath = compileProcessor(true);
+        Path generatedSources = tempDir.resolve("generated-sources");
+        writeSource("Annotated", "package demo;\n\npublic class Annotated {}\n".getBytes(StandardCharsets.UTF_8));
+        CompilerConfiguration config = configuration();
+        config.setSourceVersion(null);
+        config.setReleaseVersion(release);
+        config.setProcessorPathEntries(asList(processorPath.toString()));
+        config.setGeneratedSourcesDirectory(generatedSources.toFile());
+
+        CompilerResult result = new EclipseJavaCompiler().performCompile(config);
+
+        assertTrue(result.isSuccess(), () -> "Compilation failed: " + result.getCompilerMessages());
+        assertTrue(Files.exists(generatedSources.resolve("demo/Generated.java")), "generated source");
     }
 
     @Test
