@@ -6,9 +6,11 @@ import javax.tools.JavaFileObject;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.StringReader;
+import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -16,9 +18,11 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.codehaus.plexus.compiler.CompilerConfiguration;
+import org.codehaus.plexus.compiler.CompilerException;
 import org.codehaus.plexus.compiler.CompilerMessage;
 import org.codehaus.plexus.compiler.CompilerResult;
 import org.codehaus.plexus.compiler.javac.JavacCompiler.JavaVersion;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -26,12 +30,15 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.slf4j.Logger;
 
 import static org.codehaus.plexus.compiler.javac.JavacCompiler.Messages.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /*
@@ -316,6 +323,293 @@ public class JavacCompilerTest extends AbstractJavacCompilerTest {
                 .collect(Collectors.toList());
         assertEquals(1, warnings.size(), "expected exactly one warning, got " + result.getCompilerMessages());
         return warnings.get(0);
+    }
+
+    // ---- forked javac: executable lookup, version detection and command line ----
+
+    private static final String SOURCE_LINE = "class Test {}";
+
+    private static Path javaHomeJavac() {
+        String name = System.getProperty("os.name").toLowerCase(Locale.ROOT).contains("win") ? "javac.exe" : "javac";
+        return Paths.get(System.getProperty("java.home"), "bin", name);
+    }
+
+    private static boolean isWindows() {
+        return System.getProperty("os.name").toLowerCase(Locale.ROOT).contains("win");
+    }
+
+    /**
+     * Writes a shell script that stands in for javac: {@code -version} prints {@code versionOutput} to the given
+     * stream, anything else records its arguments, working directory and argument file and exits with
+     * {@code exitCode}.
+     */
+    private static Path fakeJavac(Path dir, String versionOutput, boolean versionOnStderr, int exitCode)
+            throws Exception {
+        Assumptions.assumeFalse(isWindows(), "needs a POSIX shell");
+        Path script = dir.resolve("fake-javac");
+        String redirect = versionOnStderr ? " >&2" : "";
+        Files.write(
+                script,
+                Arrays.asList(
+                        "#!/bin/sh",
+                        "if [ \"$1\" = \"-version\" ]; then echo \"" + versionOutput + "\"" + redirect + "; exit 0; fi",
+                        "echo \"$@\" > \"" + dir + "/args.txt\"",
+                        "pwd -P > \"" + dir + "/cwd.txt\"",
+                        "for a in \"$@\"; do case \"$a\" in @*) cat \"${a#@}\" > \"" + dir
+                                + "/argfile.txt\";; esac; done",
+                        "echo 'Test.java:1: error: boom'",
+                        "exit " + exitCode),
+                StandardCharsets.UTF_8);
+        assertTrue(script.toFile().setExecutable(true));
+        return script;
+    }
+
+    private CompilerConfiguration forkConfiguration(Path tempDirectory, String executable) throws Exception {
+        Path sourceDirectory = tempDirectory.resolve("src");
+        Files.createDirectories(sourceDirectory);
+        Files.write(sourceDirectory.resolve("Test.java"), Arrays.asList(SOURCE_LINE), StandardCharsets.UTF_8);
+        File buildDirectory = tempDirectory.resolve("build").toFile();
+        Files.createDirectories(buildDirectory.toPath());
+
+        CompilerConfiguration configuration = new CompilerConfiguration();
+        configuration.setFork(true);
+        configuration.setExecutable(executable);
+        configuration.setWorkingDirectory(tempDirectory.toFile());
+        configuration.setBuildDirectory(buildDirectory);
+        configuration.setOutputLocation(new File(buildDirectory, "classes").getAbsolutePath());
+        configuration.addSourceLocation(sourceDirectory.toString());
+        configuration.setSourceVersion("8");
+        configuration.setTargetVersion("8");
+        return configuration;
+    }
+
+    @Test
+    void forkedCompilationWithExplicitExecutable(@TempDir Path tempDirectory) throws Exception {
+        Path javac = javaHomeJavac();
+        Assumptions.assumeTrue(Files.isRegularFile(javac), "no javac under java.home");
+        CompilerConfiguration configuration = forkConfiguration(tempDirectory, javac.toString());
+        configuration.addCompilerCustomArgument("-Xlint:-options", null);
+
+        CompilerResult result = getCompiler().performCompile(configuration);
+
+        assertTrue(result.isSuccess(), "forked javac failed: " + result.getCompilerMessages());
+        assertTrue(Files.isRegularFile(tempDirectory.resolve("build/classes/Test.class")));
+    }
+
+    @Test
+    void forkedCompilationReportsErrors(@TempDir Path tempDirectory) throws Exception {
+        Path javac = javaHomeJavac();
+        Assumptions.assumeTrue(Files.isRegularFile(javac), "no javac under java.home");
+        CompilerConfiguration configuration = forkConfiguration(tempDirectory, javac.toString());
+        Files.write(
+                tempDirectory.resolve("src/Test.java"),
+                Arrays.asList("class Test {", "  int x = \"s\";", "}"),
+                StandardCharsets.UTF_8);
+        configuration.addCompilerCustomArgument("-Xlint:-options", null);
+
+        CompilerResult result = getCompiler().performCompile(configuration);
+
+        assertFalse(result.isSuccess());
+        assertEquals(1, result.getCompilerMessages().size());
+        CompilerMessage message = result.getCompilerMessages().get(0);
+        assertTrue(message.isError());
+        assertEquals("Test.java", getFileName(message.getFile()));
+        assertEquals(2, message.getStartLine());
+    }
+
+    @Test
+    void getJavacExecutableUsesConfiguredExecutable() {
+        CompilerConfiguration configuration = new CompilerConfiguration();
+        configuration.setExecutable("/some/where/javac");
+
+        assertEquals("/some/where/javac", new JavacCompiler().getJavacExecutable(configuration));
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    void getJavacExecutableAutodetects(String configured) {
+        CompilerConfiguration configuration = new CompilerConfiguration();
+        configuration.setExecutable(configured);
+
+        String executable = new JavacCompiler().getJavacExecutable(configuration);
+
+        assertNotNull(executable);
+        assertTrue(
+                new File(executable).isFile() || "javac".equals(executable),
+                "autodetected executable is neither a file nor the PATH fallback: " + executable);
+    }
+
+    @Test
+    void forkWithMissingExecutableFails(@TempDir Path tempDirectory) throws Exception {
+        CompilerConfiguration configuration = forkConfiguration(
+                tempDirectory, tempDirectory.resolve("no-such-javac").toString());
+
+        CompilerException exception =
+                assertThrows(CompilerException.class, () -> getCompiler().performCompile(configuration));
+
+        // On Windows the command runs through cmd.exe, which starts and then exits non-zero, so the
+        // failure is reported as an exit code rather than as an exception from launching the process.
+        String message = exception.getMessage();
+        assertTrue(
+                message.startsWith("Error while executing the external compiler ")
+                        || message.startsWith("Could not retrieve version from "),
+                message);
+        assertTrue(message.contains("no-such-javac"), message);
+    }
+
+    @Test
+    void forkWithFailingVersionCommandFails(@TempDir Path tempDirectory) throws Exception {
+        Path script = fakeJavac(tempDirectory, "unused", true, 0);
+        Files.write(
+                script,
+                Arrays.asList("#!/bin/sh", "echo out-text", "echo err-text >&2", "exit 3"),
+                StandardCharsets.UTF_8);
+        CompilerConfiguration configuration = forkConfiguration(tempDirectory, script.toString());
+
+        CompilerException exception =
+                assertThrows(CompilerException.class, () -> getCompiler().performCompile(configuration));
+
+        assertTrue(
+                exception.getMessage().contains("Could not retrieve version from " + script), exception.getMessage());
+        assertTrue(exception.getMessage().contains("Exit code 3"), exception.getMessage());
+        assertTrue(exception.getMessage().contains("Output: out-text"), exception.getMessage());
+        assertTrue(exception.getMessage().contains("Error: err-text"), exception.getMessage());
+    }
+
+    /** Pins current behaviour: an unparseable version line is cached as null, which a ConcurrentHashMap rejects. */
+    @Test
+    void forkWithUnparseableVersionOutputThrowsNullPointerException(@TempDir Path tempDirectory) throws Exception {
+        Path script = fakeJavac(tempDirectory, "not a javac banner", false, 0);
+        CompilerConfiguration configuration = forkConfiguration(tempDirectory, script.toString());
+
+        assertThrows(NullPointerException.class, () -> getCompiler().createCommandLine(configuration));
+    }
+
+    @ParameterizedTest(name = "banner \"{0}\" on stderr={1}")
+    @CsvSource({"javac 17.0.1, true", "javac 17.0.1, false", "javac 1.8.0_432, true", "javac 1.8.0_432, false"})
+    void createCommandLineDependsOnForkedJavacVersion(String banner, boolean onStderr, @TempDir Path tempDirectory)
+            throws Exception {
+        Path script = fakeJavac(tempDirectory, banner, onStderr, 0);
+        CompilerConfiguration configuration = forkConfiguration(tempDirectory, script.toString());
+        configuration.setReleaseVersion("11");
+
+        List<String> args = Arrays.asList(getCompiler().createCommandLine(configuration));
+
+        if (banner.contains("1.8")) {
+            assertFalse(args.contains("--release"), args.toString());
+            assertTrue(args.contains("-source"), args.toString());
+        } else {
+            assertTrue(args.contains("--release"), args.toString());
+            assertFalse(args.contains("-source"), args.toString());
+        }
+        assertTrue(args.contains(tempDirectory.resolve("src/Test.java").toString()), args.toString());
+    }
+
+    @Test
+    void forkedCommandLineCarriesMemoryAndJvmArguments(@TempDir Path tempDirectory) throws Exception {
+        Path script = fakeJavac(tempDirectory, "javac 17.0.1", true, 0);
+        CompilerConfiguration configuration = forkConfiguration(tempDirectory, script.toString());
+        configuration.setMaxmem("64m");
+        configuration.setMeminitial("16m");
+        configuration.addCompilerCustomArgument("-J-Dfoo=bar", null);
+        configuration.addCompilerCustomArgument("-Xlint:none", null);
+
+        CompilerResult result = getCompiler().performCompile(configuration);
+
+        assertTrue(result.isSuccess(), result.getCompilerMessages().toString());
+        String[] launched = new String(Files.readAllBytes(tempDirectory.resolve("args.txt")), StandardCharsets.UTF_8)
+                .trim()
+                .split(" ");
+        assertTrue(launched[0].startsWith("@"), Arrays.toString(launched));
+        assertEquals(
+                Arrays.asList("-J-Xmx64m", "-J-Xms16m", "-J-Dfoo=bar"),
+                Arrays.asList(launched).subList(1, launched.length));
+        String argFile = new String(Files.readAllBytes(tempDirectory.resolve("argfile.txt")), StandardCharsets.UTF_8);
+        assertTrue(argFile.contains("\"-Xlint:none\""), argFile);
+        assertFalse(argFile.contains("-Xmx"), argFile);
+    }
+
+    @Test
+    void forkedCommandLineOmitsEmptyMemorySettings(@TempDir Path tempDirectory) throws Exception {
+        Path script = fakeJavac(tempDirectory, "javac 17.0.1", true, 0);
+        CompilerConfiguration configuration = forkConfiguration(tempDirectory, script.toString());
+        configuration.setMaxmem("");
+        configuration.setMeminitial("");
+
+        getCompiler().performCompile(configuration);
+
+        String[] launched = new String(Files.readAllBytes(tempDirectory.resolve("args.txt")), StandardCharsets.UTF_8)
+                .trim()
+                .split(" ");
+        assertEquals(1, launched.length, Arrays.toString(launched));
+    }
+
+    @Test
+    void forkedJavacRunsInWorkingDirectoryAndExitCodeDecidesSuccess(@TempDir Path tempDirectory) throws Exception {
+        Path script = fakeJavac(tempDirectory, "javac 17.0.1", true, 1);
+        CompilerConfiguration configuration = forkConfiguration(tempDirectory, script.toString());
+        Path workingDirectory = Files.createDirectories(tempDirectory.resolve("work"));
+        configuration.setWorkingDirectory(workingDirectory.toFile());
+
+        CompilerResult result = getCompiler().performCompile(configuration);
+
+        assertFalse(result.isSuccess());
+        assertEquals(1, result.getCompilerMessages().size());
+        assertEquals(
+                workingDirectory.toRealPath().toString(),
+                new String(Files.readAllBytes(tempDirectory.resolve("cwd.txt")), StandardCharsets.UTF_8).trim());
+    }
+
+    /** A compiler whose log has debug enabled, so the forked command line is written to a script file. */
+    private static JavacCompiler debugLoggingCompiler() {
+        return new JavacCompiler() {
+            @Override
+            protected Logger getLog() {
+                return (Logger) Proxy.newProxyInstance(
+                        Logger.class.getClassLoader(), new Class<?>[] {Logger.class}, (proxy, method, args) -> {
+                            if (method.getReturnType() == boolean.class) {
+                                return "isDebugEnabled".equals(method.getName());
+                            }
+                            return null;
+                        });
+            }
+        };
+    }
+
+    @Test
+    void forkedDebugLoggingWritesCommandLineScript(@TempDir Path tempDirectory) throws Exception {
+        Path script = fakeJavac(tempDirectory, "javac 17.0.1", true, 0);
+        CompilerConfiguration configuration = forkConfiguration(tempDirectory, script.toString());
+
+        debugLoggingCompiler().performCompile(configuration);
+
+        Path debugScript = tempDirectory.resolve("build/javac.sh");
+        assertTrue(Files.isRegularFile(debugScript));
+        assertTrue(new String(Files.readAllBytes(debugScript), StandardCharsets.UTF_8).contains(script.toString()));
+    }
+
+    @Test
+    void forkedDebugFileNameIsConfigurable(@TempDir Path tempDirectory) throws Exception {
+        Path script = fakeJavac(tempDirectory, "javac 17.0.1", true, 0);
+        CompilerConfiguration configuration = forkConfiguration(tempDirectory, script.toString());
+        configuration.setDebugFileName("custom");
+
+        debugLoggingCompiler().performCompile(configuration);
+
+        assertTrue(Files.isRegularFile(tempDirectory.resolve("build/custom.sh")));
+        assertFalse(Files.exists(tempDirectory.resolve("build/javac.sh")));
+    }
+
+    @Test
+    void forkedArgumentFileCannotBeCreatedInMissingBuildDirectory(@TempDir Path tempDirectory) throws Exception {
+        CompilerConfiguration configuration = forkConfiguration(tempDirectory, "unused");
+        configuration.setBuildDirectory(tempDirectory.resolve("missing").toFile());
+
+        CompilerException exception = assertThrows(
+                CompilerException.class,
+                () -> debugLoggingCompiler().compileOutOfProcess(configuration, "unused", new String[0]));
+
+        assertEquals("Error creating file with javac arguments", exception.getMessage());
     }
 
     @ParameterizedTest(name = "{0}")
