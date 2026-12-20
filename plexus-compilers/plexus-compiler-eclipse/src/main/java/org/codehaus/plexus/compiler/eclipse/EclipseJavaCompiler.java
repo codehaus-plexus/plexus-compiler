@@ -110,23 +110,7 @@ public class EclipseJavaCompiler extends AbstractCompiler {
             args.add(config.getSourceEncoding());
         }
 
-        if (!config.isShowWarnings()) {
-            args.add("-warn:none");
-        } else {
-            String warnings = config.getWarnings();
-            StringBuilder warns = warnings == null || warnings.isEmpty()
-                    ? new StringBuilder()
-                    : new StringBuilder(warnings).append(',');
-
-            if (config.isShowDeprecation()) {
-                append(warns, "+deprecation");
-            } else {
-                append(warns, "-deprecation");
-            }
-
-            // -- Make room for more warnings to be enabled/disabled
-            args.add("-warn:" + warns);
-        }
+        addWarningArgument(config, args);
 
         if (config.isParameters()) {
             args.add("-parameters");
@@ -342,6 +326,26 @@ public class EclipseJavaCompiler extends AbstractCompiler {
         return false;
     }
 
+    static void addWarningArgument(CompilerConfiguration config, List<String> args) {
+        if (!config.isShowWarnings()) {
+            args.add("-warn:none");
+        } else {
+            String warnings = config.getWarnings();
+            StringBuilder warns = warnings == null || warnings.isEmpty()
+                    ? new StringBuilder()
+                    : new StringBuilder(warnings).append(',');
+
+            if (config.isShowDeprecation()) {
+                append(warns, "+deprecation");
+            } else {
+                append(warns, "-deprecation");
+            }
+
+            // -- Make room for more warnings to be enabled/disabled
+            args.add("-warn:" + warns);
+        }
+    }
+
     static void addSourcePathArgument(CompilerConfiguration config, List<String> args) {
         List<String> sourceLocations = config.getSourceLocations();
         if (sourceLocations != null && !sourceLocations.isEmpty()) {
@@ -466,7 +470,7 @@ public class EclipseJavaCompiler extends AbstractCompiler {
         }
     }
 
-    private static CompilerMessage.Kind convert(Diagnostic.Kind kind, boolean errorsAsWarnings) {
+    static CompilerMessage.Kind convert(Diagnostic.Kind kind, boolean errorsAsWarnings) {
         if (kind == null) {
             return CompilerMessage.Kind.OTHER;
         }
@@ -485,7 +489,7 @@ public class EclipseJavaCompiler extends AbstractCompiler {
         }
     }
 
-    private String getLastLines(String text, int lines) {
+    static String getLastLines(String text, int lines) {
         List<String> lineList = new ArrayList<>();
         text = text.replace("\r\n", "\n");
         text = text.replace("\r", "\n"); // make sure eoln is \n
@@ -536,7 +540,7 @@ public class EclipseJavaCompiler extends AbstractCompiler {
      * of the version: the compiler does that nicely, and this allows compiler updates without
      * changing the compiler plugin. This is important with the half year release cycle for Java.
      */
-    private String decodeVersion(String versionSpec) {
+    String decodeVersion(String versionSpec) {
         if (versionSpec == null || versionSpec.isEmpty()) {
             return null;
         }
