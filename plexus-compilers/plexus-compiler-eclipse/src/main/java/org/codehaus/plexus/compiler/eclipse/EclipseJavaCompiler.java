@@ -67,7 +67,6 @@ public class EclipseJavaCompiler extends AbstractCompiler {
     // ----------------------------------------------------------------------
     // Compiler Implementation
     // ----------------------------------------------------------------------
-    boolean errorsAsWarnings;
 
     @Override
     public String getCompilerId() {
@@ -141,7 +140,7 @@ public class EclipseJavaCompiler extends AbstractCompiler {
 
         // Set Eclipse-specific options
         // compiler-specific extra options override anything else in the config object...
-        this.errorsAsWarnings = processCustomArguments(config, args);
+        boolean errorsAsWarnings = processCustomArguments(config, args);
 
         // Output path
         args.add("-d");
@@ -268,7 +267,7 @@ public class EclipseJavaCompiler extends AbstractCompiler {
                         long endColumn = startColumn + (diagnostic.getEndPosition() - diagnostic.getStartPosition());
                         CompilerMessage message = new CompilerMessage(
                                 fileName,
-                                convert(diagnostic.getKind()),
+                                convert(diagnostic.getKind(), errorsAsWarnings),
                                 (int) diagnostic.getLineNumber(),
                                 (int) startColumn,
                                 (int) diagnostic.getLineNumber(),
@@ -361,20 +360,20 @@ public class EclipseJavaCompiler extends AbstractCompiler {
                 }
             }
             if (!hasError && !success && !errorsAsWarnings) {
-                CompilerMessage.Kind kind =
-                        errorsAsWarnings ? CompilerMessage.Kind.WARNING : CompilerMessage.Kind.ERROR;
-
                 // -- Compiler reported failure but we do not seem to have one -> probable
                 // exception
                 CompilerMessage cm = new CompilerMessage(
-                        "[ecj] The compiler reported an error but has not written it to its logging", kind);
+                        "[ecj] The compiler reported an error but has not written it to its logging",
+                        CompilerMessage.Kind.ERROR);
                 messageList.add(cm);
                 hasError = true;
 
                 // -- Try to find the actual message by reporting the last 5 lines as a message
                 String stdout = getLastLines(sw.toString(), 5);
                 if (stdout.length() > 0) {
-                    cm = new CompilerMessage("[ecj] The following line(s) might indicate the issue:\n" + stdout, kind);
+                    cm = new CompilerMessage(
+                            "[ecj] The following line(s) might indicate the issue:\n" + stdout,
+                            CompilerMessage.Kind.ERROR);
                     messageList.add(cm);
                 }
             }
@@ -535,7 +534,7 @@ public class EclipseJavaCompiler extends AbstractCompiler {
         return null;
     }
 
-    private CompilerMessage.Kind convert(Diagnostic.Kind kind) {
+    private static CompilerMessage.Kind convert(Diagnostic.Kind kind, boolean errorsAsWarnings) {
         if (kind == null) {
             return CompilerMessage.Kind.OTHER;
         }
