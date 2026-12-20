@@ -323,7 +323,7 @@ public class AspectJCompiler extends AbstractCompiler {
 
         //        String[] args = buildCompilerArguments( config, sourceFiles );
         AjBuildConfig buildConfig = buildCompilerConfig(config);
-        return new CompilerResult().compilerMessages(compileInProcess(buildConfig));
+        return compileInProcess(buildConfig);
     }
 
     private static class AspectJMessagePrinter extends Main.MessagePrinter {
@@ -437,14 +437,15 @@ public class AspectJCompiler extends AbstractCompiler {
         return buildConfig;
     }
 
-    private List<CompilerMessage> compileInProcess(AjBuildConfig buildConfig) throws CompilerException {
+    private CompilerResult compileInProcess(AjBuildConfig buildConfig) throws CompilerException {
 
         MessageHandler messageHandler = new MessageHandler();
 
         AjBuildManager manager = new AjBuildManager(messageHandler);
 
+        boolean success;
         try {
-            manager.batchBuild(buildConfig, messageHandler);
+            success = manager.batchBuild(buildConfig, messageHandler);
         } catch (AbortException | IOException e) {
             throw new CompilerException("Unknown error while compiling", e);
         }
@@ -484,7 +485,7 @@ public class AspectJCompiler extends AbstractCompiler {
             }
         }
 
-        return messages;
+        return new CompilerResult(success && !errors, messages);
     }
 
     private void checkForAspectJRT(List<String> cp) {
@@ -555,13 +556,8 @@ public class AspectJCompiler extends AbstractCompiler {
             // Java 8, the lowest level AspectJ still compiles for, is the default source/target. Maven Compiler
             // should set its own default anyway, so this probably never needs to be used.
             case "" -> ClassFileConstants.JDK1_8;
-            case "1" -> ClassFileConstants.JDK1_1;
-            case "2" -> ClassFileConstants.JDK1_2;
-            case "3" -> ClassFileConstants.JDK1_3;
-            case "4" -> ClassFileConstants.JDK1_4;
-            case "5" -> ClassFileConstants.JDK1_5;
-            case "6" -> ClassFileConstants.JDK1_6;
-            case "7" -> ClassFileConstants.JDK1_7;
+            case "1", "2", "3", "4", "5", "6", "7" ->
+                throw new CompilerException("AspectJ requires Java 8 or later as source and target, got " + version);
             case "8" -> ClassFileConstants.JDK1_8;
             case "9" -> ClassFileConstants.JDK9;
             case "10" -> ClassFileConstants.JDK10;
