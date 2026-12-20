@@ -43,7 +43,6 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map.Entry;
-import java.util.ServiceLoader;
 
 import org.codehaus.plexus.compiler.AbstractCompiler;
 import org.codehaus.plexus.compiler.CompilerConfiguration;
@@ -51,7 +50,6 @@ import org.codehaus.plexus.compiler.CompilerException;
 import org.codehaus.plexus.compiler.CompilerMessage;
 import org.codehaus.plexus.compiler.CompilerOutputStyle;
 import org.codehaus.plexus.compiler.CompilerResult;
-import org.eclipse.jdt.core.compiler.CompilationProgress;
 import org.eclipse.jdt.core.compiler.batch.BatchCompiler;
 
 /**
@@ -221,135 +219,83 @@ public class EclipseJavaCompiler extends AbstractCompiler {
             StringWriter sw = new StringWriter();
             PrintWriter devNull = new PrintWriter(sw);
             JavaCompiler compiler = getEcj();
-            boolean success = false;
-            if (compiler != null) {
-                getLog().debug("Using JSR-199 EclipseCompiler");
-                // ECJ JSR-199 compiles against the latest Java version it supports if no source
-                // version is given explicitly. BatchCompiler uses 1.3 as default. So check
-                // whether a source version is specified, and if not supply 8 explicitly.
-                if (!haveSourceOrReleaseArgument(args)) {
-                    getLog().debug("ecj: no source level nor release specified, defaulting to Java 8");
-                    args.add("-source");
-                    args.add("8");
-                }
+            boolean success;
+            // ECJ JSR-199 compiles against the latest Java version it supports if no source
+            // version is given explicitly, so supply 8 when no source or release is specified.
+            if (!haveSourceOrReleaseArgument(args)) {
+                getLog().debug("ecj: no source level nor release specified, defaulting to Java 8");
+                args.add("-source");
+                args.add("8");
+            }
 
-                // Also check for the encoding. Could have been set via the CompilerConfig
-                // above, or also via the arguments explicitly. We need the charset for the
-                // StandardJavaFileManager below.
-                String encoding = null;
-                Iterator<String> allArgs = args.iterator();
-                while (encoding == null && allArgs.hasNext()) {
-                    String option = allArgs.next();
-                    if ("-encoding".equals(option) && allArgs.hasNext()) {
-                        encoding = allArgs.next();
-                    }
-                }
-                final Locale defaultLocale = Locale.getDefault();
-                final List<CompilerMessage> messages = messageList;
-                DiagnosticListener<? super JavaFileObject> messageCollector = new DiagnosticListener<JavaFileObject>() {
-
-                    @Override
-                    public void report(Diagnostic<? extends JavaFileObject> diagnostic) {
-                        // Convert to Plexus' CompilerMessage and append to messageList
-                        String fileName = "Unknown source";
-                        try {
-                            JavaFileObject file = diagnostic.getSource();
-                            if (file != null) {
-                                fileName = file.getName();
-                            }
-                        } catch (NullPointerException e) {
-                            // ECJ bug: diagnostic.getSource() may throw an NPE if there is no source
-                        }
-                        long startColumn = diagnostic.getColumnNumber();
-                        // endColumn may be wrong if the endPosition is not on the same line.
-                        long endColumn = startColumn + (diagnostic.getEndPosition() - diagnostic.getStartPosition());
-                        CompilerMessage message = new CompilerMessage(
-                                fileName,
-                                convert(diagnostic.getKind(), errorsAsWarnings),
-                                (int) diagnostic.getLineNumber(),
-                                (int) startColumn,
-                                (int) diagnostic.getLineNumber(),
-                                (int) endColumn,
-                                diagnostic.getMessage(defaultLocale));
-                        messages.add(message);
-                    }
-                };
-                Charset charset = null;
-                if (encoding != null) {
-                    encoding = encoding.trim();
-                    try {
-                        charset = Charset.forName(encoding);
-                    } catch (IllegalCharsetNameException | UnsupportedCharsetException e) {
-                        getLog().warn("ecj: invalid or unsupported character set '" + encoding + "', using default");
-                        // charset remains null
-                    }
-                }
-                if (charset == null) {
-                    charset = Charset.defaultCharset();
-                }
-                if (getLog().isDebugEnabled()) {
-                    getLog().debug("ecj: using character set " + charset.displayName());
-                    getLog().debug("ecj command line: " + args);
-                    getLog().debug("ecj input source files: " + allSources);
-                }
-
-                try (StandardJavaFileManager manager =
-                        compiler.getStandardFileManager(messageCollector, defaultLocale, charset)) {
-                    Iterable<? extends JavaFileObject> units = manager.getJavaFileObjectsFromStrings(allSources);
-                    success =
-                            Boolean.TRUE.equals(compiler.getTask(devNull, manager, messageCollector, args, null, units)
-                                    .call());
-                } catch (RuntimeException e) {
-                    throw new EcjFailureException(e.getLocalizedMessage());
-                }
-                getLog().debug(sw.toString());
-            } else {
-                // Use the BatchCompiler and send all errors to xml temp file.
-                File errorF = null;
-                try {
-                    errorF = File.createTempFile("ecjerr-", ".xml");
-                    getLog().debug("Using legacy BatchCompiler; error file " + errorF);
-
-                    args.add("-log");
-                    args.add(errorF.toString());
-                    args.addAll(allSources);
-
-                    getLog().debug("ecj command line: " + args);
-
-                    success = BatchCompiler.compile(
-                            args.toArray(new String[args.size()]), devNull, devNull, new CompilationProgress() {
-                                @Override
-                                public void begin(int i) {}
-
-                                @Override
-                                public void done() {}
-
-                                @Override
-                                public boolean isCanceled() {
-                                    return false;
-                                }
-
-                                @Override
-                                public void setTaskName(String s) {}
-
-                                @Override
-                                public void worked(int i, int i1) {}
-                            });
-                    getLog().debug(sw.toString());
-
-                    if (errorF.length() < 80) {
-                        throw new EcjFailureException(sw.toString());
-                    }
-                    messageList = new EcjResponseParser().parse(errorF, errorsAsWarnings);
-                } finally {
-                    if (null != errorF) {
-                        try {
-                            errorF.delete();
-                        } catch (Exception x) {
-                        }
-                    }
+            // Also check for the encoding. Could have been set via the CompilerConfig
+            // above, or also via the arguments explicitly. We need the charset for the
+            // StandardJavaFileManager below.
+            String encoding = null;
+            Iterator<String> allArgs = args.iterator();
+            while (encoding == null && allArgs.hasNext()) {
+                String option = allArgs.next();
+                if ("-encoding".equals(option) && allArgs.hasNext()) {
+                    encoding = allArgs.next();
                 }
             }
+            final Locale defaultLocale = Locale.getDefault();
+            DiagnosticListener<? super JavaFileObject> messageCollector = new DiagnosticListener<JavaFileObject>() {
+
+                @Override
+                public void report(Diagnostic<? extends JavaFileObject> diagnostic) {
+                    // Convert to Plexus' CompilerMessage and append to messageList
+                    String fileName = "Unknown source";
+                    try {
+                        JavaFileObject file = diagnostic.getSource();
+                        if (file != null) {
+                            fileName = file.getName();
+                        }
+                    } catch (NullPointerException e) {
+                        // ECJ bug: diagnostic.getSource() may throw an NPE if there is no source
+                    }
+                    long startColumn = diagnostic.getColumnNumber();
+                    // endColumn may be wrong if the endPosition is not on the same line.
+                    long endColumn = startColumn + (diagnostic.getEndPosition() - diagnostic.getStartPosition());
+                    CompilerMessage message = new CompilerMessage(
+                            fileName,
+                            convert(diagnostic.getKind(), errorsAsWarnings),
+                            (int) diagnostic.getLineNumber(),
+                            (int) startColumn,
+                            (int) diagnostic.getLineNumber(),
+                            (int) endColumn,
+                            diagnostic.getMessage(defaultLocale));
+                    messageList.add(message);
+                }
+            };
+            Charset charset = null;
+            if (encoding != null) {
+                encoding = encoding.trim();
+                try {
+                    charset = Charset.forName(encoding);
+                } catch (IllegalCharsetNameException | UnsupportedCharsetException e) {
+                    getLog().warn("ecj: invalid or unsupported character set '" + encoding + "', using default");
+                    // charset remains null
+                }
+            }
+            if (charset == null) {
+                charset = Charset.defaultCharset();
+            }
+            if (getLog().isDebugEnabled()) {
+                getLog().debug("ecj: using character set " + charset.displayName());
+                getLog().debug("ecj command line: " + args);
+                getLog().debug("ecj input source files: " + allSources);
+            }
+
+            try (StandardJavaFileManager manager =
+                    compiler.getStandardFileManager(messageCollector, defaultLocale, charset)) {
+                Iterable<? extends JavaFileObject> units = manager.getJavaFileObjectsFromStrings(allSources);
+                success = Boolean.TRUE.equals(compiler.getTask(devNull, manager, messageCollector, args, null, units)
+                        .call());
+            } catch (RuntimeException e) {
+                throw new EcjFailureException(e.getLocalizedMessage());
+            }
+            getLog().debug(sw.toString());
             boolean hasError = false;
             for (CompilerMessage compilerMessage : messageList) {
                 if (compilerMessage.isError()) {
@@ -509,27 +455,15 @@ public class EclipseJavaCompiler extends AbstractCompiler {
         return false;
     }
 
-    private JavaCompiler getEcj() {
-        ServiceLoader<JavaCompiler> javaCompilerLoader =
-                ServiceLoader.load(JavaCompiler.class, BatchCompiler.class.getClassLoader());
-        Class<?> c = null;
+    private static JavaCompiler getEcj() {
+        String name = "org.eclipse.jdt.internal.compiler.tool.EclipseCompiler";
         try {
-            c = Class.forName(
-                    "org.eclipse.jdt.internal.compiler.tool.EclipseCompiler",
-                    false,
-                    BatchCompiler.class.getClassLoader());
-        } catch (ClassNotFoundException e) {
-            // Ignore
+            return (JavaCompiler) Class.forName(name, true, BatchCompiler.class.getClassLoader())
+                    .getDeclaredConstructor()
+                    .newInstance();
+        } catch (ReflectiveOperationException | ClassCastException e) {
+            throw new EcjFailureException("cannot load " + name + ": " + e);
         }
-        if (c != null) {
-            for (JavaCompiler javaCompiler : javaCompilerLoader) {
-                if (c.isInstance(javaCompiler)) {
-                    return javaCompiler;
-                }
-            }
-        }
-        getLog().debug("Cannot find org.eclipse.jdt.internal.compiler.tool.EclipseCompiler");
-        return null;
     }
 
     private static CompilerMessage.Kind convert(Diagnostic.Kind kind, boolean errorsAsWarnings) {
