@@ -163,47 +163,45 @@ public class EclipseJavaCompiler extends AbstractCompiler {
 
         // Annotation processors defined?
         // must be done after classpath: https://bugs.eclipse.org/bugs/show_bug.cgi?id=573833
-        if (!isPreJava1_6(config)) {
-            File generatedSourcesDir = config.getGeneratedSourcesDirectory();
-            if (generatedSourcesDir != null) {
-                generatedSourcesDir.mkdirs();
+        File generatedSourcesDir = config.getGeneratedSourcesDirectory();
+        if (generatedSourcesDir != null) {
+            generatedSourcesDir.mkdirs();
 
-                // -- option to specify where annotation processor is to generate its output
-                args.add("-s");
-                args.add(generatedSourcesDir.getAbsolutePath());
+            // -- option to specify where annotation processor is to generate its output
+            args.add("-s");
+            args.add(generatedSourcesDir.getAbsolutePath());
+        }
+
+        // annotation processing parameters
+        String annotationProcessors = joinAnnotationProcessors(config.getAnnotationProcessors());
+        List<String> processorPathEntries = config.getProcessorPathEntries();
+        List<String> processorModulePathEntries = config.getProcessorModulePathEntries();
+
+        if (!annotationProcessors.isEmpty()
+                || (processorPathEntries != null && !processorPathEntries.isEmpty())
+                || (processorModulePathEntries != null && !processorModulePathEntries.isEmpty())) {
+            if (!annotationProcessors.isEmpty()) {
+                args.add("-processor");
+                args.add(annotationProcessors);
             }
 
-            // now add jdk 1.6 annotation processing related parameters
-            String annotationProcessors = joinAnnotationProcessors(config.getAnnotationProcessors());
-            List<String> processorPathEntries = config.getProcessorPathEntries();
-            List<String> processorModulePathEntries = config.getProcessorModulePathEntries();
-
-            if (!annotationProcessors.isEmpty()
-                    || (processorPathEntries != null && !processorPathEntries.isEmpty())
-                    || (processorModulePathEntries != null && !processorModulePathEntries.isEmpty())) {
-                if (!annotationProcessors.isEmpty()) {
-                    args.add("-processor");
-                    args.add(annotationProcessors);
-                }
-
-                if (processorPathEntries != null && !processorPathEntries.isEmpty()) {
-                    if (isReplaceProcessorPath(config)) {
-                        args.add("--processor-module-path");
-                    } else {
-                        args.add("-processorpath");
-                    }
-                    args.add(getPathString(processorPathEntries));
-                }
-
-                if (processorModulePathEntries != null && !processorModulePathEntries.isEmpty()) {
+            if (processorPathEntries != null && !processorPathEntries.isEmpty()) {
+                if (isReplaceProcessorPath(config)) {
                     args.add("--processor-module-path");
-                    args.add(getPathString(processorModulePathEntries));
+                } else {
+                    args.add("-processorpath");
                 }
+                args.add(getPathString(processorPathEntries));
             }
 
-            if (config.getProc() != null) {
-                args.add("-proc:" + config.getProc());
+            if (processorModulePathEntries != null && !processorModulePathEntries.isEmpty()) {
+                args.add("--processor-module-path");
+                args.add(getPathString(processorModulePathEntries));
             }
+        }
+
+        if (config.getProc() != null) {
+            args.add("-proc:" + config.getProc());
         }
 
         // Collect sources
@@ -587,20 +585,6 @@ public class EclipseJavaCompiler extends AbstractCompiler {
             warns.append(',');
         }
         warns.append(s);
-    }
-
-    private boolean isPreJava1_6(CompilerConfiguration config) {
-        String s = config.getSourceVersion();
-        if (s == null) {
-            // now return true, as the 1.6 version is not the default - 1.4 is.
-            return true;
-        }
-        return s.startsWith("1.5")
-                || s.startsWith("1.4")
-                || s.startsWith("1.3")
-                || s.startsWith("1.2")
-                || s.startsWith("1.1")
-                || s.startsWith("1.0");
     }
 
     @Override
