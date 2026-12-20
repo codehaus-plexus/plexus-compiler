@@ -20,7 +20,10 @@ import org.codehaus.plexus.compiler.CompilerMessage.Kind;
 /**
  * @author <a href="mailto:jal@etc.to">Frits Jalvingh</a>
  * Created on 31-3-18.
+ * @deprecated {@link EclipseJavaCompiler} reads ECJ's diagnostics through JSR-199 and no longer writes the XML
+ *             log this class parses. It will be removed in the next major version.
  */
+@Deprecated
 public class EcjResponseParser {
     /*--------------------------------------------------------------*/
     /*	CODING:	Decode ECJ -log format results.						*/
