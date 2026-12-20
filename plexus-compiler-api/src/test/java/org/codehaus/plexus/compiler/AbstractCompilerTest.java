@@ -2,7 +2,6 @@ package org.codehaus.plexus.compiler;
 
 import java.io.File;
 import java.io.IOException;
-import java.lang.reflect.Field;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Proxy;
 import java.nio.file.Files;
@@ -54,10 +53,11 @@ class AbstractCompilerTest {
             return makeClassName(fileName, sourceDir);
         }
 
-        void replaceLogger(Logger logger) throws ReflectiveOperationException {
-            Field field = AbstractCompiler.class.getDeclaredField("log");
-            field.setAccessible(true);
-            field.set(this, logger);
+        private Logger logger;
+
+        @Override
+        protected Logger getLog() {
+            return logger != null ? logger : super.getLog();
         }
 
         void log(String[] sourceFiles, CompilerConfiguration config) {
@@ -230,7 +230,7 @@ class AbstractCompilerTest {
     private static List<String> logCompiling(String[] sourceFiles, CompilerConfiguration config) throws Exception {
         TestCompiler compiler = new TestCompiler(CompilerOutputStyle.ONE_OUTPUT_FILE_PER_INPUT_FILE);
         List<String> infos = new ArrayList<>();
-        compiler.replaceLogger(recordingLogger(infos, true));
+        compiler.logger = recordingLogger(infos, true);
         compiler.log(sourceFiles, config);
         return infos;
     }
@@ -300,7 +300,7 @@ class AbstractCompilerTest {
     void logCompilingShouldLogNothingWhenInfoIsDisabled() throws Exception {
         TestCompiler compiler = new TestCompiler(CompilerOutputStyle.ONE_OUTPUT_FILE_PER_INPUT_FILE);
         List<String> infos = new ArrayList<>();
-        compiler.replaceLogger(recordingLogger(infos, false));
+        compiler.logger = recordingLogger(infos, false);
 
         compiler.log(new String[0], new CompilerConfiguration());
 

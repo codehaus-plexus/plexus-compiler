@@ -244,6 +244,7 @@ public abstract class AbstractCompiler implements Compiler {
     }
 
     protected void logCompiling(String[] sourceFiles, CompilerConfiguration config) {
+        Logger log = getLog();
         if (log.isInfoEnabled()) {
             log.info("Compiling "
                     + (sourceFiles == null
