@@ -36,10 +36,6 @@
       <groupId>org.codehaus.plexus</groupId>
       <artifactId>plexus-utils</artifactId>
     </dependency>
-    <dependency>
-      <groupId>org.codehaus.plexus</groupId>
-      <artifactId>plexus-xml</artifactId>
-    </dependency>
     <!-- On the classpath the TCK hands to the compiler under test, for the test-input sources that import it -->
     <dependency>
       <groupId>org.apache.commons</groupId>
