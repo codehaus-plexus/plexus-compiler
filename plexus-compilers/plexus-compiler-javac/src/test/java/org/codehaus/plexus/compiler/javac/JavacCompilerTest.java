@@ -476,13 +476,17 @@ public class JavacCompilerTest extends AbstractJavacCompilerTest {
         assertTrue(exception.getMessage().contains("Error: err-text"), exception.getMessage());
     }
 
-    /** Pins current behaviour: an unparseable version line is cached as null, which a ConcurrentHashMap rejects. */
     @Test
-    void forkWithUnparseableVersionOutputThrowsNullPointerException(@TempDir Path tempDirectory) throws Exception {
+    void forkWithUnparseableVersionOutputFails(@TempDir Path tempDirectory) throws Exception {
         Path script = fakeJavac(tempDirectory, "not a javac banner", false, 0);
         CompilerConfiguration configuration = forkConfiguration(tempDirectory, script.toString());
 
-        assertThrows(NullPointerException.class, () -> getCompiler().createCommandLine(configuration));
+        CompilerException e =
+                assertThrows(CompilerException.class, () -> getCompiler().createCommandLine(configuration));
+        assertTrue(
+                e.getMessage().startsWith("Could not parse the javac version from the output of '" + script),
+                e.getMessage());
+        assertTrue(e.getMessage().contains("not a javac banner"), e.getMessage());
     }
 
     @ParameterizedTest(name = "banner \"{0}\" on stderr={1}")
