@@ -173,7 +173,7 @@ public class JavaxToolsCompiler implements InProcessCompiler {
                     compilerMsgs.add(new CompilerMessage(
                             longFileName, kind, lineNumber, columnNumber, lineNumber, columnNumber, formattedMessage));
                 }
-                if (result != Boolean.TRUE && compilerMsgs.isEmpty()) {
+                if (!Boolean.TRUE.equals(result) && compilerMsgs.isEmpty()) {
                     compilerMsgs.add(
                             new CompilerMessage("An unknown compilation problem occurred", CompilerMessage.Kind.ERROR));
                 }

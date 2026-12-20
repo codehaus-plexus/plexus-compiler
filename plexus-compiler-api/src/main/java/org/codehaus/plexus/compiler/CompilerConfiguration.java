@@ -30,7 +30,6 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -41,9 +40,9 @@ import java.util.Set;
 public class CompilerConfiguration {
     private String outputLocation;
 
-    private List<String> classpathEntries = new LinkedList<>();
+    private List<String> classpathEntries = new ArrayList<>();
 
-    private List<String> modulepathEntries = new LinkedList<>();
+    private List<String> modulepathEntries = new ArrayList<>();
 
     // ----------------------------------------------------------------------
     // Source Files
@@ -51,7 +50,7 @@ public class CompilerConfiguration {
 
     private Set<File> sourceFiles = new HashSet<>();
 
-    private List<String> sourceLocations = new LinkedList<>();
+    private List<String> sourceLocations = new ArrayList<>();
 
     private Set<String> includes = new HashSet<>();
 
@@ -208,7 +207,7 @@ public class CompilerConfiguration {
         if (classpathEntries == null) {
             this.classpathEntries = Collections.emptyList();
         } else {
-            this.classpathEntries = new LinkedList<>(classpathEntries);
+            this.classpathEntries = new ArrayList<>(classpathEntries);
         }
     }
 
@@ -228,7 +227,7 @@ public class CompilerConfiguration {
         if (modulepathEntries == null) {
             this.modulepathEntries = Collections.emptyList();
         } else {
-            this.modulepathEntries = new LinkedList<>(modulepathEntries);
+            this.modulepathEntries = new ArrayList<>(modulepathEntries);
         }
     }
 
@@ -260,7 +259,7 @@ public class CompilerConfiguration {
         if (sourceLocations == null) {
             this.sourceLocations = Collections.emptyList();
         } else {
-            this.sourceLocations = new LinkedList<>(sourceLocations);
+            this.sourceLocations = new ArrayList<>(sourceLocations);
         }
     }
 
@@ -413,7 +412,6 @@ public class CompilerConfiguration {
     /**
      * Get all unique argument keys and their value. In case of duplicate keys, last one added wins.
      *
-     * @return
      * @see CompilerConfiguration#getCustomCompilerArgumentsEntries()
      */
     public Map<String, String> getCustomCompilerArgumentsAsMap() {
@@ -433,8 +431,6 @@ public class CompilerConfiguration {
 
     /**
      * In case argument keys are not unique, this will return all entries
-     *
-     * @return
      */
     public Collection<Map.Entry<String, String>> getCustomCompilerArgumentsEntries() {
         return customCompilerArguments;
@@ -585,7 +581,7 @@ public class CompilerConfiguration {
      */
     public void addProcessorPathEntry(String entry) {
         if (processorPathEntries == null) {
-            processorPathEntries = new LinkedList<>();
+            processorPathEntries = new ArrayList<>();
         }
 
         processorPathEntries.add(entry);
@@ -613,7 +609,7 @@ public class CompilerConfiguration {
 
     public void addProcessorModulePathEntry(String entry) {
         if (processorModulePathEntries == null) {
-            processorModulePathEntries = new LinkedList<>();
+            processorModulePathEntries = new ArrayList<>();
         }
 
         processorModulePathEntries.add(entry);
@@ -662,7 +658,7 @@ public class CompilerConfiguration {
          */
         ReuseCreated("reuseCreated");
 
-        private String strategy;
+        private final String strategy;
 
         CompilerReuseStrategy(String strategy) {
             this.strategy = strategy;

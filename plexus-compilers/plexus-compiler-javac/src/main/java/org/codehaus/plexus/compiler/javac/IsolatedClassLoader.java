@@ -37,6 +37,7 @@ public class IsolatedClassLoader extends URLClassLoader {
         super(new URL[0], null);
     }
 
+    @Override
     public void addURL(URL url) {
         super.addURL(url);
     }

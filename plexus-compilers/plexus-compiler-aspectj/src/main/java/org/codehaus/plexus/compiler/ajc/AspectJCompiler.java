@@ -10,7 +10,6 @@ import java.net.URLClassLoader;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
-import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -327,7 +326,7 @@ public class AspectJCompiler extends AbstractCompiler {
     }
 
     private static class AspectJMessagePrinter extends Main.MessagePrinter {
-        public AspectJMessagePrinter(boolean verbose) {
+        AspectJMessagePrinter(boolean verbose) {
             super(verbose);
         }
     }
@@ -359,7 +358,7 @@ public class AspectJCompiler extends AbstractCompiler {
             // buildConfig.setJavaOptions( javaOpts );
         }
 
-        List<String> cp = new LinkedList<>(config.getClasspathEntries());
+        List<String> cp = new ArrayList<>(config.getClasspathEntries());
 
         File javaHomeDir = new File(System.getProperty("java.home"));
         File[] jars = new File(javaHomeDir, "lib").listFiles();
@@ -399,9 +398,7 @@ public class AspectJCompiler extends AbstractCompiler {
             buildConfig.setOutputDir(outDir);
         }
 
-        if (config instanceof AspectJCompilerConfiguration) {
-            AspectJCompilerConfiguration ajCfg = (AspectJCompilerConfiguration) config;
-
+        if (config instanceof AspectJCompilerConfiguration ajCfg) {
             Map<String, File> sourcePathResources = ajCfg.getSourcePathResources();
             if (sourcePathResources != null && !sourcePathResources.isEmpty()) {
                 buildConfig.setSourcePathResources(sourcePathResources);
@@ -470,11 +467,11 @@ public class AspectJCompiler extends AbstractCompiler {
                 CompilerMessage error;
 
                 if (sourceLocation == null) {
-                    error = new CompilerMessage(m.getMessage(), true);
+                    error = new CompilerMessage(m.getMessage(), CompilerMessage.Kind.ERROR);
                 } else {
                     error = new CompilerMessage(
                             sourceLocation.getSourceFile().getPath(),
-                            true,
+                            CompilerMessage.Kind.ERROR,
                             sourceLocation.getLine(),
                             sourceLocation.getColumn(),
                             sourceLocation.getEndLine(),
@@ -495,7 +492,7 @@ public class AspectJCompiler extends AbstractCompiler {
             try {
                 URL[] urls = new URL[cp.size()];
                 for (int i = 0; i < urls.length; i++) {
-                    urls[i] = new File(cp.get(i)).toURL();
+                    urls[i] = new File(cp.get(i)).toURI().toURL();
                 }
 
                 URLClassLoader cloader = new URLClassLoader(urls);
@@ -510,7 +507,7 @@ public class AspectJCompiler extends AbstractCompiler {
     }
 
     private List<File> buildFileList(List<String> locations) {
-        List<File> fileList = new LinkedList<>();
+        List<File> fileList = new ArrayList<>();
         for (String location : locations) {
             fileList.add(new File(location));
         }
@@ -520,9 +517,6 @@ public class AspectJCompiler extends AbstractCompiler {
 
     /**
      * Set the source version in AspectJ compiler
-     *
-     * @param buildConfig
-     * @param sourceVersion
      */
     private void setSourceVersion(AjBuildConfig buildConfig, String sourceVersion) throws CompilerException {
         buildConfig.getOptions().sourceLevel = versionStringToMajorMinor(sourceVersion);
@@ -530,9 +524,6 @@ public class AspectJCompiler extends AbstractCompiler {
 
     /**
      * Set the target version in AspectJ compiler
-     *
-     * @param buildConfig
-     * @param targetVersion
      */
     private void setTargetVersion(AjBuildConfig buildConfig, String targetVersion) throws CompilerException {
         buildConfig.getOptions().targetJDK = versionStringToMajorMinor(targetVersion);

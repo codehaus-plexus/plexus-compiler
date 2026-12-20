@@ -48,7 +48,7 @@ public class JavacCompilerWithErrorProne extends JavacCompiler {
     private static class NonDelegatingClassLoader extends URLClassLoader {
         ClassLoader original;
 
-        public NonDelegatingClassLoader(URL[] urls, ClassLoader original) throws MalformedURLException {
+        NonDelegatingClassLoader(URL[] urls, ClassLoader original) throws MalformedURLException {
             super(urls, null);
             this.original = original;
         }
@@ -80,6 +80,7 @@ public class JavacCompilerWithErrorProne extends JavacCompiler {
         }
     }
 
+    @Override
     protected InProcessCompiler inProcessCompiler() {
         if (Thread.currentThread().getContextClassLoader().getResource("java/lang/module/ModuleReference.class")
                 == null) {
@@ -89,7 +90,7 @@ public class JavacCompilerWithErrorProne extends JavacCompiler {
             try {
                 loader = new NonDelegatingClassLoader(urls, contextClassLoader);
                 Class<?> clazz = Class.forName(CompilerInvoker.class.getName(), true, loader);
-                return (InProcessCompiler) clazz.newInstance();
+                return (InProcessCompiler) clazz.getDeclaredConstructor().newInstance();
             } catch (Exception e) {
                 throw new IllegalStateException(e);
             }

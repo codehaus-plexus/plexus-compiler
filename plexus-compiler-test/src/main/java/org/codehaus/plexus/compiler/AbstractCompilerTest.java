@@ -305,7 +305,7 @@ public abstract class AbstractCompilerTest {
         }
 
         System.out.println("java.version is: " + realJavaVersion + "\ntrimmed java version is: " + javaVersion
-                + "\ncomparison: \"1.5\".compareTo( \"" + javaVersion + "\" ) == " + ("1.5".compareTo(javaVersion))
+                + "\ncomparison: \"1.5\".compareTo( \"" + javaVersion + "\" ) == " + "1.5".compareTo(javaVersion)
                 + "\n");
 
         return javaVersion;

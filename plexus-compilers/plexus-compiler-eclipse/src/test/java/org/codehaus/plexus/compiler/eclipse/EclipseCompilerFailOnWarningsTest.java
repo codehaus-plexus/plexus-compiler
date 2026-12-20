@@ -8,6 +8,7 @@ import org.codehaus.plexus.compiler.CompilerConfiguration;
 
 public class EclipseCompilerFailOnWarningsTest extends AbstractCompilerTest {
 
+    @Override
     protected void configureCompilerConfig(CompilerConfiguration compilerConfig) {
         compilerConfig.setFailOnWarning(true);
     }
