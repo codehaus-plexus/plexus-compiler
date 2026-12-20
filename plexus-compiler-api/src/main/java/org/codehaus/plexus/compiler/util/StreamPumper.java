@@ -29,7 +29,9 @@ import java.io.OutputStream;
 
 /**
  * @author <a href="mailto:jason@maven.org">Jason van Zyl</a>
+ * @deprecated Since 2.20.0, unused by plexus-compiler; it will be removed in the next major version.
  */
+@Deprecated
 public class StreamPumper extends Thread {
     private static final int BUFFER_SIZE = 512;
 
