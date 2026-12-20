@@ -274,6 +274,11 @@ public class JavacCompiler extends AbstractCompiler {
             if (version == null) {
                 version = tryParseVersion(err);
             }
+            if (version == null) {
+                throw new CompilerException("Could not parse the javac version from the output of '" + executable
+                        + " -version'. Output: " + String.join(System.lineSeparator(), out) + ", Error: "
+                        + String.join(System.lineSeparator(), err));
+            }
             VERSION_PER_EXECUTABLE.put(executable, version);
         }
         return version;
