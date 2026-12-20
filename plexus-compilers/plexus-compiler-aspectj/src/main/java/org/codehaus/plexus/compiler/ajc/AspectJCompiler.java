@@ -537,7 +537,7 @@ public class AspectJCompiler extends AbstractCompiler {
         buildConfig.getOptions().targetJDK = versionStringToMajorMinor(targetVersion);
     }
 
-    private static long versionStringToMajorMinor(String version) throws CompilerException {
+    static long versionStringToMajorMinor(String version) throws CompilerException {
         if (version == null) {
             version = "";
         }
@@ -552,9 +552,9 @@ public class AspectJCompiler extends AbstractCompiler {
                 .replaceFirst("[.]0$", "");
 
         return switch (version) {
-            // Java 1.6 as a default source/target seems to make sense. Maven Compiler should set its own default
-            // anyway, so this probably never needs to be used. But not having a default feels bad, too.
-            case "" -> ClassFileConstants.JDK1_6;
+            // Java 8, the lowest level AspectJ still compiles for, is the default source/target. Maven Compiler
+            // should set its own default anyway, so this probably never needs to be used.
+            case "" -> ClassFileConstants.JDK1_8;
             case "1" -> ClassFileConstants.JDK1_1;
             case "2" -> ClassFileConstants.JDK1_2;
             case "3" -> ClassFileConstants.JDK1_3;
@@ -576,6 +576,12 @@ public class AspectJCompiler extends AbstractCompiler {
             case "19" -> ClassFileConstants.JDK19;
             case "20" -> ClassFileConstants.JDK20;
             case "21" -> ClassFileConstants.JDK21;
+            case "22" -> ClassFileConstants.JDK22;
+            case "23" -> ClassFileConstants.JDK23;
+            case "24" -> ClassFileConstants.JDK24;
+            case "25" -> ClassFileConstants.JDK25;
+            case "26" -> ClassFileConstants.JDK26;
+            case "27" -> ClassFileConstants.JDK27;
             default -> throw new CompilerException("Unknown Java source/target version number: " + version);
         };
     }
