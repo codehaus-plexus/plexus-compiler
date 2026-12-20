@@ -32,7 +32,7 @@ import java.util.Map;
  * @author <a href="mailto:trygvis@inamo.no">Trygve Laugst&oslash;l</a>
  * @deprecated Not used by plexus-compiler. It will be removed in the next major version.
  */
-@Deprecated
+@Deprecated(since = "2.20.0")
 public class SourceCodeLocator {
     private List<String> sourceRoots;
 

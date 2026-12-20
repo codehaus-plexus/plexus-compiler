@@ -23,7 +23,7 @@ import org.codehaus.plexus.compiler.CompilerMessage.Kind;
  * @deprecated {@link EclipseJavaCompiler} reads ECJ's diagnostics through JSR-199 and no longer writes the XML
  *             log this class parses. It will be removed in the next major version.
  */
-@Deprecated
+@Deprecated(since = "2.20.0")
 public class EcjResponseParser {
     /*--------------------------------------------------------------*/
     /*	CODING:	Decode ECJ -log format results.						*/
