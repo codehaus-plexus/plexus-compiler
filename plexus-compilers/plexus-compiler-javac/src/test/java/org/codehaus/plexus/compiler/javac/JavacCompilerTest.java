@@ -31,6 +31,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.Logger;
 
 import static org.codehaus.plexus.compiler.javac.JavacCompiler.Messages.*;
@@ -476,9 +477,10 @@ public class JavacCompilerTest extends AbstractJavacCompilerTest {
         assertTrue(exception.getMessage().contains("Error: err-text"), exception.getMessage());
     }
 
-    @Test
-    void forkWithUnparseableVersionOutputFails(@TempDir Path tempDirectory) throws Exception {
-        Path script = fakeJavac(tempDirectory, "not a javac banner", false, 0);
+    @ParameterizedTest
+    @ValueSource(strings = {"not a javac banner", "javac 1.", "javac unknown"})
+    void forkWithUnparseableVersionOutputFails(String banner, @TempDir Path tempDirectory) throws Exception {
+        Path script = fakeJavac(tempDirectory, banner, false, 0);
         CompilerConfiguration configuration = forkConfiguration(tempDirectory, script.toString());
 
         CompilerException e =
@@ -486,11 +488,17 @@ public class JavacCompilerTest extends AbstractJavacCompilerTest {
         assertTrue(
                 e.getMessage().startsWith("Could not parse the javac version from the output of '" + script),
                 e.getMessage());
-        assertTrue(e.getMessage().contains("not a javac banner"), e.getMessage());
+        assertTrue(e.getMessage().contains(banner), e.getMessage());
     }
 
     @ParameterizedTest(name = "banner \"{0}\" on stderr={1}")
-    @CsvSource({"javac 17.0.1, true", "javac 17.0.1, false", "javac 1.8.0_432, true", "javac 1.8.0_432, false"})
+    @CsvSource({
+        "javac 9, true",
+        "javac 17.0.1, true",
+        "javac 17.0.1, false",
+        "javac 1.8.0_432, true",
+        "javac 1.8.0_432, false"
+    })
     void createCommandLineDependsOnForkedJavacVersion(String banner, boolean onStderr, @TempDir Path tempDirectory)
             throws Exception {
         Path script = fakeJavac(tempDirectory, banner, onStderr, 0);
