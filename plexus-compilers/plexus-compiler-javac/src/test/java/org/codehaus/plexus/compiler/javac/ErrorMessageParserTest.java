@@ -286,8 +286,6 @@ public class ErrorMessageParserTest {
 
     /**
      * Test that CRLF is parsed correctly wrt. the filename in warnings.
-     *
-     * @throws Exception
      */
     @Test
     public void testCRLF_windows() throws Exception {

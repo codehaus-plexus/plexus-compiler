@@ -9,6 +9,7 @@ import org.junit.jupiter.api.BeforeEach;
 
 public class EclipseCompilerErrorsAsWarningsTest extends AbstractCompilerTest {
 
+    @Override
     protected void configureCompilerConfig(CompilerConfiguration compilerConfig) {
         compilerConfig.addCompilerCustomArgument("-errorsAsWarnings", "true");
     }

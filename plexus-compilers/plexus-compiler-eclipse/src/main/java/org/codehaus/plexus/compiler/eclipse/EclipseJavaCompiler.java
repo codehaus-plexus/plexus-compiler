@@ -442,7 +442,8 @@ public class EclipseJavaCompiler extends AbstractCompiler {
     private static JavaCompiler getEcj() {
         String name = "org.eclipse.jdt.internal.compiler.tool.EclipseCompiler";
         try {
-            return (JavaCompiler) Class.forName(name, true, BatchCompiler.class.getClassLoader())
+            return Class.forName(name, true, BatchCompiler.class.getClassLoader())
+                    .asSubclass(JavaCompiler.class)
                     .getDeclaredConstructor()
                     .newInstance();
         } catch (ReflectiveOperationException | ClassCastException e) {

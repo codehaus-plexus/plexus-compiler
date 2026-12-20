@@ -161,12 +161,16 @@ public abstract class AbstractCompilerTckTest {
 
     private File getCompilerOutput() {
         return new File("target/compiler-output/"
-                + testInfo.getTestMethod().map(Method::getName).orElseThrow(null));
+                + testInfo.getTestMethod()
+                        .map(Method::getName)
+                        .orElseThrow(() -> new IllegalStateException("No test method")));
     }
 
     private File getSrc() {
         return new File("target/compiler-src/"
-                + testInfo.getTestMethod().map(Method::getName).orElseThrow(null));
+                + testInfo.getTestMethod()
+                        .map(Method::getName)
+                        .orElseThrow(() -> new IllegalStateException("No test method")));
     }
 
     protected void writeFileWithDeprecatedApi(File path, String className) throws IOException {

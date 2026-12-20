@@ -2,8 +2,8 @@
 package org.codehaus.plexus.compiler.ajc;
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.Collections;
-import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -15,11 +15,11 @@ import org.codehaus.plexus.compiler.CompilerConfiguration;
  */
 public class AspectJCompilerConfiguration extends CompilerConfiguration {
 
-    private List<String> aspectPath = new LinkedList<>();
+    private List<String> aspectPath = new ArrayList<>();
 
-    private List<String> inJars = new LinkedList<>();
+    private List<String> inJars = new ArrayList<>();
 
-    private List<String> inPath = new LinkedList<>();
+    private List<String> inPath = new ArrayList<>();
 
     private String outputJar;
 
@@ -28,7 +28,7 @@ public class AspectJCompilerConfiguration extends CompilerConfiguration {
     private Map<String, File> sourcePathResources;
 
     public void setAspectPath(List<String> aspectPath) {
-        this.aspectPath = new LinkedList<>(aspectPath);
+        this.aspectPath = new ArrayList<>(aspectPath);
     }
 
     public void addAspectPath(String aspectPath) {
@@ -40,7 +40,7 @@ public class AspectJCompilerConfiguration extends CompilerConfiguration {
     }
 
     public void setInJars(List<String> inJars) {
-        this.inJars = new LinkedList<>(inJars);
+        this.inJars = new ArrayList<>(inJars);
     }
 
     public void addInJar(String inJar) {
@@ -52,7 +52,7 @@ public class AspectJCompilerConfiguration extends CompilerConfiguration {
     }
 
     public void setInPath(List<String> inPath) {
-        this.inPath = new LinkedList<>(inPath);
+        this.inPath = new ArrayList<>(inPath);
     }
 
     public void addInPath(String inPath) {

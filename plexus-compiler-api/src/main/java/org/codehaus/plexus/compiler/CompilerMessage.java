@@ -40,6 +40,7 @@ package org.codehaus.plexus.compiler;
  *  See the License for the specific language governing permissions and
  *  limitations under the License.
  */
+import java.util.Locale;
 
 /**
  * This class encapsulates a message produced by a programming language
@@ -283,10 +284,10 @@ public class CompilerMessage {
     }
 
     private String cleanupMessage(String msg) {
-        if (kind == Kind.NOTE && msg.toLowerCase().startsWith(JDK_6_NOTE_PREFIX)) {
+        if (kind == Kind.NOTE && msg.toLowerCase(Locale.ROOT).startsWith(JDK_6_NOTE_PREFIX)) {
             msg = msg.substring(JDK_6_NOTE_PREFIX.length());
         } else if ((kind == Kind.WARNING || kind == Kind.MANDATORY_WARNING)
-                && msg.toLowerCase().startsWith(JDK_6_WARNING_PREFIX)) {
+                && msg.toLowerCase(Locale.ROOT).startsWith(JDK_6_WARNING_PREFIX)) {
             msg = msg.substring(JDK_6_WARNING_PREFIX.length());
         }
 
@@ -302,24 +303,22 @@ public class CompilerMessage {
         /**
          * Problem which prevents the tool's normal completion.
          */
-        ERROR("error"),
+        ERROR,
         /**
          * Problem similar to a warning, but is mandated by the tool's specification.
          */
-        MANDATORY_WARNING("mandatory_warning"),
+        MANDATORY_WARNING,
         /**
          * Informative message from the tool.
          */
-        NOTE("note"),
+        NOTE,
         /**
          * Diagnostic which does not fit within the other kinds.
          */
-        OTHER("other"),
+        OTHER,
         /**
          * Problem which does not usually prevent the tool from completing normally.
          */
-        WARNING("warning");
-
-        Kind(String type) {}
+        WARNING
     }
 }

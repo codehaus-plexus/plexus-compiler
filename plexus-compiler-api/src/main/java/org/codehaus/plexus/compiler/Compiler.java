@@ -51,7 +51,6 @@ public interface Compiler {
      * @param configuration   the configuration description of the compilation
      *   to perform
      * @return the result of the compilation returned by the language processor
-     * @throws CompilerException
      */
     CompilerResult performCompile(CompilerConfiguration configuration) throws CompilerException;
 

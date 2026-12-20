@@ -213,7 +213,6 @@ public class JavacCompiler extends AbstractCompiler {
         };
     }
 
-    private static final Object LOCK = new Object();
     private static final String JAVAC_CLASSNAME = "com.sun.tools.javac.Main";
 
     private volatile Class<?> javacClass;
@@ -613,7 +612,6 @@ public class JavacCompiler extends AbstractCompiler {
      * @param executable name of the executable to launch
      * @param args       arguments for the executable launched
      * @return a CompilerResult object encapsulating the result of the compilation and any compiler messages
-     * @throws CompilerException
      */
     protected CompilerResult compileOutOfProcess(CompilerConfiguration config, String executable, String[] args)
             throws CompilerException {
@@ -701,7 +699,6 @@ public class JavacCompiler extends AbstractCompiler {
      * @param args   arguments for the compiler as they would be used in the command line javac
      * @param config compiler configuration
      * @return a CompilerResult object encapsulating the result of the compilation and any compiler messages
-     * @throws CompilerException
      */
     CompilerResult compileInProcess(String[] args, CompilerConfiguration config) throws CompilerException {
         final Class<?> javacClass = getJavacClass(config);
@@ -790,7 +787,8 @@ public class JavacCompiler extends AbstractCompiler {
                 note = null;
             }
 
-            if (stackTraceLineCount == 0 && STACK_TRACE_FIRST_LINE.matcher(line).matches()
+            if ((stackTraceLineCount == 0
+                            && STACK_TRACE_FIRST_LINE.matcher(line).matches())
                     || STACK_TRACE_OTHER_LINE.matcher(line).matches()) {
                 stackTraceLineCount++;
             } else {
@@ -1127,9 +1125,7 @@ public class JavacCompiler extends AbstractCompiler {
     /**
      * put args into a temp file to be referenced using the @ option in javac command line
      *
-     * @param args
      * @return the temporary file wth the arguments
-     * @throws IOException
      */
     private File createFileWithArguments(String[] args, String outputDirectory) throws IOException {
         PrintWriter writer = null;
