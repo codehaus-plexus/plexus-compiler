@@ -14,7 +14,7 @@
   <name>Plexus Compiler It Tests</name>
 
   <properties>
-    <javaVersion>21</javaVersion>
+    <javaVersion>17</javaVersion>
     <maven.deploy.skip>true</maven.deploy.skip>
   </properties>
 
@@ -30,10 +30,6 @@
     <dependency>
       <groupId>org.codehaus.plexus</groupId>
       <artifactId>plexus-compiler-javac</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>org.codehaus.plexus</groupId>
-      <artifactId>plexus-compiler-javac-errorprone</artifactId>
     </dependency>
     <dependency>
       <groupId>org.codehaus.plexus</groupId>
@@ -86,6 +82,22 @@
     <!-- The shared build workflow gives every matrix cell the same Maven arguments, and the ITs download from
          Central, so running them in every cell gets HTTP 429. On GitHub Actions the ITs run in one cell only
          (Linux, JDK 21); a local build always runs them. -->
+    <profile>
+      <!-- Error Prone needs JDK 21 or later to run; its IT is skipped below that -->
+      <id>error-prone</id>
+      <activation>
+        <jdk>[21,)</jdk>
+      </activation>
+      <properties>
+        <javaVersion>21</javaVersion>
+      </properties>
+      <dependencies>
+        <dependency>
+          <groupId>org.codehaus.plexus</groupId>
+          <artifactId>plexus-compiler-javac-errorprone</artifactId>
+        </dependency>
+      </dependencies>
+    </profile>
     <profile>
       <id>ci-skip-its</id>
       <activation>
