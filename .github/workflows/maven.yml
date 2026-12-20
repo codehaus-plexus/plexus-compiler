@@ -28,6 +28,8 @@ jobs:
     uses: codehaus-plexus/.github/.github/workflows/maven.yml@master
     with:
       matrix-exclude: '[ {"jdk": "8"}, {"jdk": "11"} ]'
+      # JDK 17 is the build floor; the default matrix starts at 21
+      matrix-include: '[ {"os": "ubuntu-26.04", "jdk": "17", "distribution": "temurin"} ]'
       maven_args: 'verify javadoc:javadoc -e -B -V -fae'
 
   deploy:

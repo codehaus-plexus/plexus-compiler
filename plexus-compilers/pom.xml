@@ -18,7 +18,6 @@
     <module>plexus-compiler-csharp</module>
     <module>plexus-compiler-eclipse</module>
     <module>plexus-compiler-javac</module>
-    <module>plexus-compiler-javac-errorprone</module>
   </modules>
 
   <dependencies>
@@ -38,4 +37,16 @@
     </dependency>
   </dependencies>
 
+  <profiles>
+    <profile>
+      <!-- Error Prone needs JDK 21 or later to run -->
+      <id>error-prone</id>
+      <activation>
+        <jdk>[21,)</jdk>
+      </activation>
+      <modules>
+        <module>plexus-compiler-javac-errorprone</module>
+      </modules>
+    </profile>
+  </profiles>
 </project>

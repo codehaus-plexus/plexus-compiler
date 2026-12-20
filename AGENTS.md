@@ -7,9 +7,11 @@ reactor contains `plexus-compiler-api`, `plexus-compiler-manager`, `plexus-compi
 
 ## Build and test
 
-- Building the reactor needs JDK 17 or newer (an enforcer rule in the root POM). Main code targets
+- Building the reactor needs JDK 17 or newer (an enforcer rule in the root POM). The Error Prone compiler
+  module and the two ITs that use Error Prone are built only on JDK 21 or newer (the `error-prone` profiles
+  and `invoker.java.version`), and the release profile requires JDK 21. Main code targets
   Java 8 (`javaVersion` 8 from the parent), except the modules that set their own `javaVersion`: the
-  Eclipse and AspectJ compilers use 17, and the Error Prone compiler and `plexus-compiler-its` use 21.
+  Eclipse and AspectJ compilers and `plexus-compiler-its` use 17, and the Error Prone compiler uses 21.
   Keep the requirements in `README.md` and the module site pages in step with those values.
 - `mvn verify` builds the reactor. CI calls the shared `codehaus-plexus/.github` build workflow with
   `verify javadoc:javadoc`, and `maven.yml` here excludes JDK 8 and 11 from its matrix; it adds no JDK

@@ -78,7 +78,8 @@ A build that resolves only from Maven Central can keep `groovy-eclipse-compiler`
 ## Requirements
 
 Java 8 or later for the API, manager, javac and C# compilers. The Eclipse and AspectJ compilers require
-JDK 17+ and Maven 3.9.6+; the Error Prone compiler requires JDK 21+. Building this project requires JDK 17 or newer.
+JDK 17+ and Maven 3.9.6+; the Error Prone compiler requires JDK 21+. Building this project requires JDK 17 or newer; the Error Prone
+compiler module and its integration tests are built only on JDK 21 or newer, and so is a release.
 
 ## Documentation
 
