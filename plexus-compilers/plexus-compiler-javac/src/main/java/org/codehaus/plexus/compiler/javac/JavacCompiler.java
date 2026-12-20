@@ -295,13 +295,10 @@ public class JavacCompiler extends AbstractCompiler {
     private String tryParseVersion(List<String> versions) {
         for (String version : versions) {
             if (version.startsWith("javac ")) {
-                version = version.substring(6);
-                if (version.startsWith("1.")) {
-                    version = version.substring(0, 3);
-                } else {
-                    version = version.substring(0, 2);
+                Matcher matcher = JAVA_MAJOR_AND_MINOR_VERSION_PATTERN.matcher(version.substring("javac ".length()));
+                if (matcher.lookingAt() && !matcher.group().equals("1")) {
+                    return matcher.group();
                 }
-                return version;
             }
         }
         return null;
