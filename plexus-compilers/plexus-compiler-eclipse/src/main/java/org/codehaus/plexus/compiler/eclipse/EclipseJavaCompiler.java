@@ -155,25 +155,7 @@ public class EclipseJavaCompiler extends AbstractCompiler {
             args.add(generatedSourcesDir.getAbsolutePath());
         }
 
-        // annotation processing parameters
-        String annotationProcessors = joinAnnotationProcessors(config.getAnnotationProcessors());
-        List<String> processorPathEntries = config.getProcessorPathEntries();
-        List<String> processorModulePathEntries = config.getProcessorModulePathEntries();
-
-        if (!annotationProcessors.isEmpty()) {
-            args.add("-processor");
-            args.add(annotationProcessors);
-        }
-
-        if (processorPathEntries != null && !processorPathEntries.isEmpty()) {
-            args.add(isReplaceProcessorPath(config) ? "--processor-module-path" : "-processorpath");
-            args.add(getPathString(processorPathEntries));
-        }
-
-        if (processorModulePathEntries != null && !processorModulePathEntries.isEmpty()) {
-            args.add("--processor-module-path");
-            args.add(getPathString(processorModulePathEntries));
-        }
+        addProcessorArguments(config, args);
 
         if (config.getProc() != null) {
             args.add("-proc:" + config.getProc());
@@ -300,6 +282,36 @@ public class EclipseJavaCompiler extends AbstractCompiler {
             }
         }
         return false;
+    }
+
+    static void addProcessorArguments(CompilerConfiguration config, List<String> args) {
+        String annotationProcessors = joinAnnotationProcessors(config.getAnnotationProcessors());
+        List<String> processorPathEntries = config.getProcessorPathEntries();
+        List<String> processorModulePathEntries = config.getProcessorModulePathEntries();
+
+        if (!annotationProcessors.isEmpty()) {
+            args.add("-processor");
+            args.add(annotationProcessors);
+        }
+
+        if (processorPathEntries != null && !processorPathEntries.isEmpty()) {
+            if (isReplaceProcessorPath(config)) {
+                // ECJ keeps only the last --processor-module-path option.
+                List<String> combined = new ArrayList<>(processorPathEntries);
+                if (processorModulePathEntries != null) {
+                    combined.addAll(processorModulePathEntries);
+                }
+                processorModulePathEntries = combined;
+            } else {
+                args.add("-processorpath");
+                args.add(getPathString(processorPathEntries));
+            }
+        }
+
+        if (processorModulePathEntries != null && !processorModulePathEntries.isEmpty()) {
+            args.add("--processor-module-path");
+            args.add(getPathString(processorModulePathEntries));
+        }
     }
 
     static void addWarningArgument(CompilerConfiguration config, List<String> args) {
