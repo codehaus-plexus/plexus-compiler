@@ -7,7 +7,8 @@ reactor contains `plexus-compiler-api`, `plexus-compiler-manager`, `plexus-compi
 
 ## Build and test
 
-- Building the reactor needs JDK 17 or newer (an enforcer rule in the root POM). Main code targets
+- Building the whole reactor needs JDK 21 or newer: the root POM enforces 17, and the Error Prone
+  compiler and `plexus-compiler-its` modules need 21. Main code targets
   Java 8 (`javaVersion` 8 from the parent), except the modules that set their own `javaVersion`: the
   Eclipse and AspectJ compilers use 17, and the Error Prone compiler and `plexus-compiler-its` use 21.
   Keep the requirements in `README.md` and the module site pages in step with those values.
