@@ -14,6 +14,7 @@ public class JarUtil {
     public static void extract(Path destDir, File jarFile) throws IOException {
         Path toPath = destDir.normalize();
         try (JarFile jar = new JarFile(jarFile)) {
+            byte[] buffer = new byte[8192];
             Enumeration<JarEntry> enumEntries = jar.entries();
             while (enumEntries.hasMoreElements()) {
                 JarEntry file = enumEntries.nextElement();
@@ -31,8 +32,9 @@ public class JarUtil {
                 }
                 try (InputStream is = jar.getInputStream(file);
                         OutputStream fos = Files.newOutputStream(f)) {
-                    while (is.available() > 0) {
-                        fos.write(is.read());
+                    int read;
+                    while ((read = is.read(buffer)) != -1) {
+                        fos.write(buffer, 0, read);
                     }
                 }
             }
