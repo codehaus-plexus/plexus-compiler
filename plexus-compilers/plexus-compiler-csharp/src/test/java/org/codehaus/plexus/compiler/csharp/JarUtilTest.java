@@ -82,6 +82,20 @@ class JarUtilTest {
         assertExtracted(extractDir.resolve("subdir/subfile.txt"), "subdirectory content");
     }
 
+    @Test
+    void extractsEntryLargerThanTheCopyBuffer() throws Exception {
+        StringBuilder content = new StringBuilder();
+        for (int i = 0; content.length() < 20_000; i++) {
+            content.append(i).append(' ');
+        }
+        File jarFile = createJar("large.jar", "large.txt", content.toString());
+
+        Path extractDir = Files.createDirectories(tempDir.resolve("extract"));
+        JarUtil.extract(extractDir, jarFile);
+
+        assertExtracted(extractDir.resolve("large.txt"), content.toString());
+    }
+
     private File createJar(String name, String entryName, String content) throws IOException {
         File jarFile = tempDir.resolve(name).toFile();
         try (JarOutputStream jos = new JarOutputStream(new FileOutputStream(jarFile))) {
