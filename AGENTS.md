@@ -7,6 +7,9 @@ reactor contains `plexus-compiler-api`, `plexus-compiler-manager`, `plexus-compi
 
 ## Build and test
 
+For compiler regressions, name the compiler backend, JDK and source level. Show the diagnostic or
+class file that changed.
+
 - Building the reactor needs JDK 17 or newer (an enforcer rule in the root POM). The Error Prone compiler
   module and the two ITs that use Error Prone are built only on JDK 21 or newer (the `error-prone` profiles
   and `invoker.java.version`), and the release profile requires JDK 21. Main code targets
@@ -29,8 +32,7 @@ reactor contains `plexus-compiler-api`, `plexus-compiler-manager`, `plexus-compi
 
 ## Documentation updates
 
-A change that users or contributors can notice ships with the documentation it affects, in the
-same pull request. A refactor with no visible effect needs none.
+Update affected docs in the same PR for user or contributor changes. Internal refactors need no docs.
 
 - A compiler implementation added, removed or given a new JDK or Maven requirement: its
   `src/site/markdown/index.md`, the module list in the root `src/site/markdown/index.md`, and the
