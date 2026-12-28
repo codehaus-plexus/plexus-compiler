@@ -1139,29 +1139,20 @@ public class JavacCompiler extends AbstractCompiler {
      * @return the temporary file wth the arguments
      */
     private File createFileWithArguments(String[] args, String outputDirectory) throws IOException {
-        PrintWriter writer = null;
-        try {
-            File tempFile;
-            if (getLog().isDebugEnabled()) {
-                tempFile = File.createTempFile(JavacCompiler.class.getName(), "arguments", new File(outputDirectory));
-            } else {
-                tempFile = File.createTempFile(JavacCompiler.class.getName(), "arguments");
-                tempFile.deleteOnExit();
-            }
+        File tempFile;
+        if (getLog().isDebugEnabled()) {
+            tempFile = File.createTempFile(JavacCompiler.class.getName(), "arguments", new File(outputDirectory));
+        } else {
+            tempFile = File.createTempFile(JavacCompiler.class.getName(), "arguments");
+            tempFile.deleteOnExit();
+        }
 
-            writer = new PrintWriter(new FileWriter(tempFile));
+        try (PrintWriter writer = new PrintWriter(new FileWriter(tempFile))) {
             for (String arg : args) {
                 writer.println(quoteArgument(arg));
             }
-            writer.flush();
-
-            return tempFile;
-
-        } finally {
-            if (writer != null) {
-                writer.close();
-            }
         }
+        return tempFile;
     }
 
     /**
