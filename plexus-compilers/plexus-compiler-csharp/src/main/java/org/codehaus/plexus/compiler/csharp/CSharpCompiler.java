@@ -559,7 +559,6 @@ public class CSharpCompiler extends AbstractCompiler {
         return name.replace(File.separatorChar, '.');
     }
 
-    @SuppressWarnings("deprecation")
     private List<CompilerMessage> compileOutOfProcess(
             File workingDirectory, File target, String executable, String[] args) throws CompilerException {
         // ----------------------------------------------------------------------
@@ -586,7 +585,7 @@ public class CSharpCompiler extends AbstractCompiler {
 
         cli.setExecutable(executable);
 
-        cli.createArgument().setValue("@" + file.getAbsolutePath());
+        cli.createArg().setValue("@" + file.getAbsolutePath());
 
         Writer stringWriter = new StringWriter();
 
